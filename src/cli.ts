@@ -33,7 +33,7 @@ function htmlAnswer(status: number, body: string): Answer {
 
 // What a request for the page gets.
 function webAnswer(file: string, isDefault: boolean, today: IsoDay): Answer {
-  const loaded = load(file, isDefault);
+  const loaded = load(file, isDefault, "geburtstage --web");
   if (!loaded.ok) return htmlAnswer(500, renderPage(loaded));
   const read = readUpcoming(loaded.content, today);
   if (!read.ok) {

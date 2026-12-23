@@ -468,6 +468,12 @@ test("--web shows a missing file on the page, and a reload the card", async () =
   assert.doesNotMatch(fixed.body, /gibt es nicht/);
 });
 
+test("--web says how to name another file for the page", async () => {
+  const { port } = await serve(folderWith({}));
+  const { body } = await get(port);
+  assert.match(body, /oder nenne eine andere: geburtstage --web &lt;Datei&gt;/);
+});
+
 test("--web shows the message of an unreadable or non-UTF-8 file", async () => {
   const unreadable = folderWith({});
   mkdirSync(join(unreadable, "geburtstage.txt"));
