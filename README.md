@@ -6,13 +6,26 @@ with the age they turn. The output is in German.
 ## Call
 
     geburtstage [file]
+    geburtstage --web [file]
 
-Without an argument it reads `geburtstage.txt` in the current directory. The
-program only reads the file.
+Without a file it reads `geburtstage.txt` in the current directory. The program
+only reads the file.
 
 The `geburtstage` command exists once the package is linked with `npm link`.
-Without that, run `node src/cli.ts [file]` in the project. It needs Node.js
-22.18 or newer.
+Without that, run `node src/cli.ts [--web] [file]` in the project. It needs
+Node.js 22.18 or newer.
+
+## The page
+
+`--web` shows the same birthdays as a greeting card in the browser. It serves
+the page on `http://127.0.0.1:4747/`, prints that address and opens the browser.
+Stop it with Ctrl+C.
+
+The nearest day stands large on the left, with a cake that has one candle per
+year, or balloons where no age is known. The others follow on the right.
+
+The page is reachable from this machine only and loads nothing from elsewhere.
+Every reload reads the file and the date anew.
 
 ## File format
 
@@ -38,6 +51,6 @@ reason.
 |------|---------|
 | 0 | The list, or the sentence that nobody has a birthday |
 | 1 | Broken lines, or the file is missing, unreadable or not UTF-8 |
-| 2 | Wrong call: more than one argument, or an invalid `GEBURTSTAGE_HEUTE` |
+| 2 | Wrong call: more than one file, `--web` not first, or an invalid `GEBURTSTAGE_HEUTE` |
 
 `GEBURTSTAGE_HEUTE=YYYY-MM-DD` replaces the clock, for tests and demonstrations.
