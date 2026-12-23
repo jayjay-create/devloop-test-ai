@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readUpcoming, upcomingBirthdays } from "../src/birthdays.ts";
+import { renderPage } from "../src/page.ts";
 
 // A zone with daylight saving, whatever the machine or the CI runner is set to.
 process.env.TZ = "Europe/Berlin";
@@ -259,4 +260,135 @@ test("readUpcoming returns the line errors and no entries", () => {
       { line: 2, content: "Ben; 31.02.", reason: "diesen Tag gibt es nicht" },
     ],
   });
+});
+
+// renderPage: the card as a whole, its two halves and the words on them.
+function card(file: string, today = "2026-12-23") {
+  const read = readUpcoming(file, today);
+  assert.ok(read.ok);
+  const page = renderPage({ entries: read.entries });
+  const markup = page.replace(/<style>[\s\S]*?<\/style>/, "");
+  const [left = "", right = ""] = markup.split('<section class="inside">');
+  return { page, markup, left, right };
+}
+
+function words(markup: string): string {
+  const body = markup.slice(markup.indexOf("<body>"));
+  return body
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const count = (markup: string, part: string) => markup.split(part).length - 1;
+
+test("the page has the nearest day on the left and the rest nearest first on the right", () => {
+  const { page, left, right } = card(
+    "Ben; 18.01.\nMira; 26.12.1989\nOma; 09.01.1947\n",
+  );
+  assert.match(page, /^<!doctype html>\n<html lang="de">/);
+  assert.match(
+    words(left),
+    /^In 3 Tagen feiert Mira Mira wird 37\. Samstag, 26\.12\.$/,
+  );
+  assert.equal(
+    words(`<body>${right}`),
+    "Und danach Oma Samstag, 09.01. · in 17 Tagen · wird 80 Ben Montag, 18.01. · in 26 Tagen",
+  );
+});
+
+test("all people of the nearest day are on the large half", () => {
+  const { left, right } = card(
+    "Spaet; 30.12.\nZora; 24.12.1990\nAnna; 24.12.\n",
+  );
+  assert.equal(
+    words(left),
+    "Morgen feiern Zora Zora wird 36. Donnerstag, 24.12. Anna Anna hat Geburtstag. Donnerstag, 24.12.",
+  );
+  assert.ok(words(`<body>${right}`).startsWith("Und danach Spaet "));
+  assert.doesNotMatch(right, /Zora|Anna/);
+});
+
+test("a known age gives one candle per year, also at a very high age", () => {
+  for (const age of [1, 19, 20, 37, 112]) {
+    const { left } = card(`Mira; 26.12.${2026 - age}\n`);
+    assert.equal(count(left, 'class="flame"'), age, `${age}`);
+    assert.equal(count(left, 'class="candle"'), age, `${age}`);
+    assert.match(left, new RegExp(`aria-label="Torte mit ${age} Kerzen?"`));
+    assert.doesNotMatch(left, /Luftballons/);
+  }
+});
+
+test("the candle rows are drawn back to front so that every flame shows", () => {
+  const { left } = card("Mira; 26.12.1930\n");
+  const heights = [...left.matchAll(/class="flame"[^>]* cy="(-?\d+)"/g)].map(
+    (match) => Number(match[1]),
+  );
+  assert.equal(heights.length, 96);
+  assert.deepEqual(
+    heights,
+    [...heights].sort((a, b) => a - b),
+  );
+  // The top row lies above 0, so the picture has to reach up to it.
+  const top = Number(/viewBox="0 (-?\d+) /.exec(left)?.[1]);
+  assert.ok(top <= heights[0] - 7, `${top} / ${heights[0]}`);
+});
+
+test("no age gives balloons and no age", () => {
+  for (const date of ["26.12.", "23.12.2026"]) {
+    const { markup, left } = card(`Jonas; ${date}\n`);
+    assert.match(left, /aria-label="Luftballons"/);
+    assert.doesNotMatch(markup, /class="candle"|wird/);
+  }
+});
+
+test("a birthday today shows Heute!, the own colour and confetti", () => {
+  const { page, markup, left } = card("Mira; 23.12.1989\nBen; 24.12.\n");
+  assert.ok(words(left).startsWith("Heute feiert Mira Heute! Mira wird 37."));
+  assert.match(markup, /<section class="front now">/);
+  assert.match(page, /\.front\.now\s*\{[^}]*background:/);
+  assert.ok(count(markup, "<i style=") > 20);
+  assert.match(markup, /<div class="confetti"/);
+  assert.match(page, /animation:\s*fall/);
+});
+
+test("no other day shows Heute!, the own colour or confetti", () => {
+  const { markup } = card("Mira; 24.12.1989\n");
+  assert.doesNotMatch(markup, /Heute|class="front now"|confetti|<i /);
+});
+
+test("with nobody in 30 days the card says so in one sentence", () => {
+  const { markup } = card("Fern; 01.07.1990\n");
+  assert.equal(
+    words(markup),
+    "In den nächsten 30 Tagen hat niemand Geburtstag.",
+  );
+});
+
+test("with nobody after the nearest day the right half says so", () => {
+  const { right } = card("Mira; 26.12.1989\n");
+  assert.equal(
+    words(`<body>${right}`),
+    "Und danach Sonst hat in den nächsten 30 Tagen niemand Geburtstag.",
+  );
+});
+
+test("a name containing HTML appears as text on both halves", () => {
+  const name = `<img src=x onerror=a()> & "Co" 'x'`;
+  const escaped =
+    "&lt;img src=x onerror=a()&gt; &amp; &quot;Co&quot; &#39;x&#39;";
+  const { markup, left, right } = card(
+    `${name}; 24.12.1990\n${name}; 30.12.1990\n`,
+  );
+  assert.doesNotMatch(markup, /<img/);
+  assert.ok(left.includes(escaped));
+  assert.ok(right.includes(escaped));
+});
+
+test("the page references nothing outside itself and has no script", () => {
+  const { page } = card("Mira; 23.12.1989\nBen; 24.12.\n");
+  assert.doesNotMatch(
+    page,
+    /<script|<link|<img|<iframe|\ssrc=|\shref=|url\(|@import|https?:|\/\//,
+  );
 });

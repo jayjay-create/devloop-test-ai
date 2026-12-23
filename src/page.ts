@@ -1,0 +1,165 @@
+import {
+  distanceLabel,
+  type IsoDay,
+  NOBODY,
+  type Upcoming,
+} from "./birthdays.ts";
+
+const WEEKDAYS = [
+  "Sonntag",
+  "Montag",
+  "Dienstag",
+  "Mittwoch",
+  "Donnerstag",
+  "Freitag",
+  "Samstag",
+];
+
+const STYLE = `
+*{box-sizing:border-box;margin:0;padding:0}
+svg{display:block;max-width:100%}
+body{--table:#2b47c9;--paper:#fff5e4;--ink:#33201a;--red:#e2402a;--gold:#ffb300;--green:#178a5a;min-height:100vh;overflow-x:hidden;display:grid;place-items:center;padding:40px 16px;background:var(--table);color:var(--ink);font-family:Cochin,Baskerville,Georgia,serif}
+.card{display:grid;grid-template-columns:1fr 1fr;width:min(980px,100%);background:var(--paper);box-shadow:0 30px 50px -20px #0009;transform:rotate(-.6deg)}
+.card.empty{display:block;padding:64px 36px;text-align:center;font-size:28px}
+.front,.inside{padding:40px 36px;min-width:0;overflow-wrap:anywhere}
+.front{background:linear-gradient(90deg,transparent 92%,#0002);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+.front.now{background:var(--gold);--red:#8f1d0f}
+.lead{font-size:24px;font-style:italic}
+h1{font:700 clamp(64px,10vw,116px)/1.05 "Snell Roundhand","Apple Chancery",cursive;color:var(--red);max-width:100%}
+.wish{font-size:28px;line-height:1.3}
+.date{font-size:19px}
+.inside{background:linear-gradient(90deg,#0001,transparent 10%)}
+h2{font:700 34px "Snell Roundhand","Apple Chancery",cursive;color:var(--green);margin-bottom:8px}
+li{list-style:none;padding:16px 0;border-bottom:2px dotted color-mix(in srgb,var(--gold) 70%,transparent)}
+li b{display:block;font:700 34px "Snell Roundhand","Apple Chancery",cursive}
+li span{font-size:18px}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3.5s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+`;
+
+// Names come from the file and must never become markup.
+function escapeHtml(text: string): string {
+  const entities: Record<string, string> = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  };
+  return text.replace(/[&<>"']/g, (char) => entities[char]);
+}
+
+// "Samstag, 26.12."
+function dateLabel(date: IsoDay): string {
+  const [, month, day] = date.split("-");
+  const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+  return `${weekday}, ${day}.${month}.`;
+}
+
+// One candle per year, in rows of 19 so that a high age still fits.
+function cake(age: number): string {
+  const perRow = 19;
+  const rows = Math.ceil(age / perRow);
+  const candles: string[] = [];
+  for (let i = 0; i < age; i++) {
+    const row = Math.floor(i / perRow);
+    const inRow = Math.min(age - row * perRow, perRow);
+    const x = 200 - (inRow - 1) * 8 + (i % perRow) * 16 + (row % 2) * 8;
+    const y = 74 - row * 30;
+    const colour = ["#7ee0c3", "#fff3f0", "#4a9bff"][i % 3];
+    // Back to front: a higher row is drawn first, so no flame is covered.
+    candles.unshift(
+      `<rect class="candle" x="${x - 3}" y="${y}" width="6" height="30" fill="${colour}"/><ellipse class="flame" cx="${x}" cy="${y - 7}" rx="4" ry="7" fill="#ffc62e" stroke="#c4361f" stroke-width="1.5"/>`,
+    );
+  }
+  const top = Math.min(0, 58 - (rows - 1) * 30);
+  const label = age === 1 ? "Torte mit 1 Kerze" : `Torte mit ${age} Kerzen`;
+  return `<svg viewBox="0 ${top} 400 ${230 - top}" width="380" role="img" aria-label="${label}">${candles.join("")}
+<rect x="40" y="102" width="320" height="56" rx="10" fill="#ffc62e"/><rect x="24" y="152" width="352" height="66" rx="10" fill="#ff7a5c"/>
+<path d="M40 112q0-12 14-12h292q14 0 14 12v8q-16 22-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 16-32 0z" fill="#fff3f0"/>
+<rect x="6" y="216" width="388" height="10" rx="5" fill="#4a0a2c"/></svg>`;
+}
+
+function balloon(x: number, y: number, colour: string, tilt: number): string {
+  return `<g transform="rotate(${tilt} ${x} ${y})"><path d="M${x} ${y + 48}Q${x - 14} ${y + 110} 150 236" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="${x}" cy="${y}" rx="40" ry="48" fill="${colour}"/><ellipse cx="${x - 14}" cy="${y - 18}" rx="9" ry="14" fill="#fff" opacity=".45"/></g>`;
+}
+
+const BALLOONS = `<svg viewBox="0 0 300 240" width="300" role="img" aria-label="Luftballons">${balloon(82, 80, "#ffb300", -14)}${balloon(218, 84, "#178a5a", 14)}${balloon(150, 56, "#2b47c9", 0)}</svg>`;
+
+// The large half: everybody who celebrates on the nearest day.
+function front(nearest: Upcoming[]): string {
+  const { days } = nearest[0];
+  const when =
+    days === 0 ? "Heute" : days === 1 ? "Morgen" : `In ${days} Tagen`;
+  const verb = nearest.length === 1 ? "feiert" : "feiern";
+  const people = nearest.map(({ name, date, age }) => {
+    const shown = escapeHtml(name);
+    const turns = age ? `wird ${age}` : "hat Geburtstag";
+    return `<h1>${shown}</h1>
+${age ? cake(age) : BALLOONS}
+<p class="wish">${days === 0 ? "Heute! " : ""}${shown} ${turns}.</p>
+<p class="date">${dateLabel(date)}</p>`;
+  });
+  return `<section class="front${days === 0 ? " now" : ""}">
+<p class="lead">${when} ${verb}</p>
+${people.join("\n")}
+</section>`;
+}
+
+// The other half: everybody after the nearest day, nearest first.
+function inside(later: Upcoming[]): string {
+  const items = later.map(({ name, date, days, age }) => {
+    const facts = [dateLabel(date), distanceLabel(days)];
+    if (age) facts.push(`wird ${age}`);
+    return `<li><b>${escapeHtml(name)}</b><span>${facts.join(" · ")}</span></li>`;
+  });
+  const content =
+    items.length > 0
+      ? `<ul>${items.join("")}</ul>`
+      : "<p>Sonst hat in den nächsten 30 Tagen niemand Geburtstag.</p>";
+  return `<section class="inside">
+<h2>Und danach</h2>
+${content}
+</section>`;
+}
+
+function confetti(): string {
+  const colours = ["#ffb300", "#ff4f86", "#7ee0c3", "#4a9bff"];
+  const pieces = Array.from(
+    { length: 90 },
+    (_, i) =>
+      `<i style="left:${(i * 37) % 100}%;background:${colours[i % 4]};animation-delay:${(i % 30) / 10}s"></i>`,
+  );
+  return `<div class="confetti" aria-hidden="true">${pieces.join("")}</div>`;
+}
+
+function card(entries: Upcoming[]): string {
+  if (entries.length === 0) {
+    return `<main class="card empty"><p>${NOBODY}</p></main>`;
+  }
+  // The entries come nearest first, so the nearest day leads the list.
+  const nearest = entries.filter((entry) => entry.days === entries[0].days);
+  const today = nearest[0].days === 0 ? confetti() : "";
+  return `<main class="card">
+${front(nearest)}
+${inside(entries.slice(nearest.length))}
+</main>${today}`;
+}
+
+// The whole page: inline CSS and SVG, no script, nothing from elsewhere.
+export function renderPage(view: { entries: Upcoming[] }): string {
+  return `<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geburtstage</title>
+<style>${STYLE}</style>
+</head>
+<body>
+${card(view.entries)}
+</body>
+</html>
+`;
+}
