@@ -45,8 +45,8 @@ export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
   const todayNumber = dayNumber(year, month, day);
   const entries: { days: number; text: string }[] = [];
   const errors: LineError[] = [];
-  for (const [index, line] of fileContent.split("\n").entries()) {
-    // trim() also takes the BOM and the CR of CRLF.
+  for (const [index, line] of fileContent.split(/\r\n?|\n/).entries()) {
+    // trim() also takes the BOM.
     const content = line.trim();
     if (content === "" || content.startsWith("#")) continue;
     const record = parseRecord(content);
@@ -56,10 +56,10 @@ export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
     }
     const inYear = (y: number) =>
       dayNumber(y, Number(record.month), Number(record.day));
-    const nextYear = inYear(year) < todayNumber ? year + 1 : year;
-    const days = inYear(nextYear) - todayNumber;
+    const birthdayYear = inYear(year) < todayNumber ? year + 1 : year;
+    const days = inYear(birthdayYear) - todayNumber;
     if (days > WINDOW_DAYS) continue;
-    const age = nextYear - record.year;
+    const age = birthdayYear - record.year;
     entries.push({
       days,
       text: `${record.day}.${record.month}. (${distanceLabel(days)})  ${record.name} wird ${age}`,

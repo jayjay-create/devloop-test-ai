@@ -62,6 +62,7 @@ test("a line that cannot be read makes the result not ok", () => {
     "Februar; 31.02.1990",
     "Monat; 01.13.1990",
     "Kurz; 1.1.1990",
+    "Lang; 24.12.19901",
   ].join("\n");
   const result = upcomingBirthdays(file, "2026-12-23");
   assert.equal(result.ok, false);
@@ -76,7 +77,15 @@ test("a line that cannot be read makes the result not ok", () => {
 
 test("comment and blank lines are skipped, BOM and CRLF break nothing", () => {
   const file =
-    "\uFEFF# Familie\r\n\r\n   \r\n  # eingerueckt\r\n  Anna; 23.12.1990  \r\n";
+    "\uFEFF# Familie\r\n\r\n   \r\n  #Ben; 23.12.1990\r\n  # eingerueckt\r\n  Anna; 23.12.1990  \r\n";
+  assert.deepEqual(upcomingBirthdays(file, "2026-12-23"), {
+    ok: true,
+    text: "23.12. (heute)  Anna wird 36",
+  });
+});
+
+test("lines ending in CR alone are read one by one", () => {
+  const file = "# Familie\rAnna; 23.12.1990\r";
   assert.deepEqual(upcomingBirthdays(file, "2026-12-23"), {
     ok: true,
     text: "23.12. (heute)  Anna wird 36",
