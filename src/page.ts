@@ -24,7 +24,7 @@ body{--table:#66735f;--paper:#fff5e4;--ink:#33201a;--red:#e2402a;--sand:#d9c29a;
 .card.empty{display:block;padding:64px 36px;text-align:center;font-size:28px}
 .front,.inside{padding:40px 36px;min-width:0;overflow-wrap:anywhere}
 .front{background:linear-gradient(90deg,transparent 92%,#0002);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
-.front.now{background:var(--sand);--red:#9a4a32;--balloon:#9a4a32}
+.front.now{background:var(--sand);--red:#9a4a32;--balloon:var(--red)}
 .lead{font-size:24px;font-style:italic}
 h1{font:700 clamp(64px,10vw,116px)/1.05 "Snell Roundhand","Apple Chancery",cursive;color:var(--red);max-width:100%}
 .wish{font-size:28px;line-height:1.3}
@@ -86,7 +86,7 @@ function balloon(x: number, y: number, colour: string, tilt: number): string {
   return `<g transform="rotate(${tilt} ${x} ${y})"><path d="M${x} ${y + 48}Q${x - 14} ${y + 110} 150 236" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="${x}" cy="${y}" rx="40" ry="48" fill="${colour}"/><ellipse cx="${x - 14}" cy="${y - 18}" rx="9" ry="14" fill="#fff" opacity=".45"/></g>`;
 }
 
-const BALLOONS = `<svg viewBox="0 0 300 240" width="300" role="img" aria-label="Luftballons">${balloon(82, 80, "var(--balloon,#d9c29a)", -14)}${balloon(218, 84, "#178a5a", 14)}${balloon(150, 56, "#6d5a7e", 0)}</svg>`;
+const BALLOONS = `<svg viewBox="0 0 300 240" width="300" role="img" aria-label="Luftballons">${balloon(82, 80, "var(--balloon,var(--sand))", -14)}${balloon(218, 84, "#178a5a", 14)}${balloon(150, 56, "#6d5a7e", 0)}</svg>`;
 
 // The large half: everybody who celebrates on the nearest day.
 function front(nearest: Upcoming[]): string {
@@ -126,7 +126,7 @@ ${content}
 }
 
 function confetti(): string {
-  const colours = ["#d9c29a", "#ff4f86", "#7ee0c3", "#4a9bff"];
+  const colours = ["var(--sand)", "#ff4f86", "#7ee0c3", "#4a9bff"];
   const pieces = Array.from(
     { length: 90 },
     (_, i) =>
