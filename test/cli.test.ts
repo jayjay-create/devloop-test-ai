@@ -283,14 +283,16 @@ function reaches(host: string, port: number) {
 }
 
 test("--web prints the address and serves the card of geburtstage.txt", async () => {
-  const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
-  const { url, port } = await serve(folder);
+  const folder = folderWith({ "geburtstage.txt": "Anna; 02.06.1989\n" });
+  // A day far from the real one, so that only GEBURTSTAGE_HEUTE explains it.
+  const { url, port } = await serve(folder, [], {
+    GEBURTSTAGE_HEUTE: "2030-06-01",
+  });
   assert.equal(url, `http://127.0.0.1:${port}/`);
   const page = await get(port);
   assert.equal(page.status, 200);
   assert.equal(page.type, "text/html; charset=utf-8");
-  // GEBURTSTAGE_HEUTE holds for the page too.
-  assert.match(page.body, /Morgen feiert[\s\S]*Anna wird 37/);
+  assert.match(page.body, /Morgen feiert[\s\S]*Anna wird 41/);
 });
 
 test("--web with a file serves that file", async () => {
