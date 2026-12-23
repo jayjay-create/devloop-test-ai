@@ -479,7 +479,7 @@ test("the card with a problem is drawn as it was looked at", () => {
   const found = createHash("sha256").update(page).digest("hex").slice(0, 16);
   assert.equal(
     found,
-    "01efd73b4a4ffffe",
+    "739f1810b63eec07",
     "look at the page, then update the value",
   );
 });

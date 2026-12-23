@@ -5,6 +5,10 @@ export type Answer = { status: number; type: string; body: string };
 
 const HOST = "127.0.0.1";
 
+function address(port: number): string {
+  return `http://${HOST}:${port}/`;
+}
+
 function plain(status: number, body: string): Answer {
   return { status, type: "text/plain; charset=utf-8", body };
 }
@@ -36,9 +40,9 @@ export function serve(
   });
   server.on("error", (error: NodeJS.ErrnoException) => {
     if (error.code !== "EADDRINUSE") throw error;
-    busy(`http://${HOST}:${port}/`);
+    busy(address(port));
   });
   server.listen(port, HOST, () => {
-    ready(`http://${HOST}:${(server.address() as AddressInfo).port}/`);
+    ready(address((server.address() as AddressInfo).port));
   });
 }

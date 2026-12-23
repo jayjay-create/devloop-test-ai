@@ -51,9 +51,10 @@ body{--table:#252c22;--paper:#2f2924;--ink:#f3e6d0;--red:#ff7a62;--green:#5fd09a
 `;
 
 // Kept apart, so that the card with the birthdays stays byte for byte.
+// Without --fit the browser drops the whole font of the heading.
 const PROBLEM_STYLE = `
 .card.problem{display:block;width:min(720px,100%);padding:48px 36px;text-align:center;font-size:22px;line-height:1.5;overflow-wrap:anywhere}
-.card.problem h1{font-size:64px;margin-bottom:16px}
+.card.problem h1{--fit:1;font-size:64px;margin-bottom:16px}
 .card.problem ul{margin-top:16px;text-align:left}
 @media(max-width:720px){.card.problem{padding:32px 20px}}
 `;

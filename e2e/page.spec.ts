@@ -314,3 +314,13 @@ test("loading the page makes no request to another host", async ({
   expect(hosts.length).toBeGreaterThan(0);
   expect(hosts.filter((host) => host !== new URL(url).host)).toEqual([]);
 });
+
+test("the heading of a problem is in the script of the card", async ({
+  page,
+  serve,
+}) => {
+  await page.goto(await serve(BROKEN));
+  const heading = page.getByRole("heading", { name: "Hoppla!" });
+  await expect(heading).toHaveCSS("font-family", /^"Snell Roundhand"/);
+  await expect(heading).toHaveCSS("font-weight", "700");
+});
