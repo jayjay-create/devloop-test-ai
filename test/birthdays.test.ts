@@ -133,6 +133,10 @@ test("29 February without a year is accepted", () => {
     ok: true,
     text: "29.02. (heute)  Anna",
   });
+  assert.deepEqual(upcomingBirthdays("Anna; 29.02.\n", "2027-02-28"), {
+    ok: true,
+    text: "28.02. (heute)  Anna",
+  });
 });
 
 test("born on 29 February is listed on 28.02. in a common year, 29.02. in a leap year", () => {

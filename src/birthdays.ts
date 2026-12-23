@@ -20,7 +20,7 @@ function isRealDay(year: number, month: number, day: number): boolean {
 }
 
 // Only 29.02. is missing in some years; it then moves to the 28th.
-function dayInYear(year: number, month: number, day: number): number {
+function dayOfMonthIn(year: number, month: number, day: number): number {
   return isRealDay(year, month, day) ? day : 28;
 }
 
@@ -65,14 +65,15 @@ export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
     const birthMonth = Number(record.month);
     const birthDay = Number(record.day);
     const inYear = (y: number) =>
-      dayNumber(y, birthMonth, dayInYear(y, birthMonth, birthDay));
+      dayNumber(y, birthMonth, dayOfMonthIn(y, birthMonth, birthDay));
     const birthdayYear = inYear(year) < todayNumber ? year + 1 : year;
     const days = inYear(birthdayYear) - todayNumber;
     if (days > WINDOW_DAYS) continue;
     // Without a year there is no age, and an age of 0 is not said.
-    const age = record.year === undefined ? 0 : birthdayYear - record.year;
-    const ageText = age === 0 ? "" : ` wird ${age}`;
-    const shownDay = dayInYear(birthdayYear, birthMonth, birthDay);
+    const age =
+      record.year === undefined ? undefined : birthdayYear - record.year;
+    const ageText = age ? ` wird ${age}` : "";
+    const shownDay = dayOfMonthIn(birthdayYear, birthMonth, birthDay);
     entries.push({
       days,
       text: `${String(shownDay).padStart(2, "0")}.${record.month}. (${distanceLabel(days)})  ${record.name}${ageText}`,
