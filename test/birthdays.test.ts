@@ -75,7 +75,8 @@ test("a line that cannot be read makes the result not ok", () => {
 });
 
 test("comment and blank lines are skipped, BOM and CRLF break nothing", () => {
-  const file = "\uFEFF# Familie\r\n\r\n   \r\n  # eingerueckt\r\n  Anna; 23.12.1990  \r\n";
+  const file =
+    "\uFEFF# Familie\r\n\r\n   \r\n  # eingerueckt\r\n  Anna; 23.12.1990  \r\n";
   assert.deepEqual(upcomingBirthdays(file, "2026-12-23"), {
     ok: true,
     text: "23.12. (heute)  Anna wird 36",

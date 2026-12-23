@@ -1,8 +1,7 @@
 export type IsoDay = string; // "YYYY-MM-DD"
 export type LineError = { line: number; content: string; reason: string };
 export type Result =
-  | { ok: true; text: string }
-  | { ok: false; errors: LineError[] };
+  { ok: true; text: string } | { ok: false; errors: LineError[] };
 
 const WINDOW_DAYS = 30;
 
