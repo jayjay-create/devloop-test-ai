@@ -1,21 +1,12 @@
 #!/usr/bin/env node
-import { isUtf8 } from "node:buffer";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { type IsoDay, upcomingBirthdays } from "./birthdays.ts";
+import { load } from "./load.ts";
 
 // The local day of the clock, not the UTC day of toISOString().
 function localDay(now: Date): IsoDay {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
-}
-
-function missingMessage(file: string, isDefault: boolean): string {
-  if (isDefault) {
-    return `Die Datei ${resolve(file)} fehlt. Lege sie an, eine Person je Zeile („Name; TT.MM.JJJJ“), oder nenne eine andere: geburtstage <Datei>`;
-  }
-  return `Die Datei ${file} gibt es nicht. Prüfe den Pfad; er gilt ab dem aktuellen Verzeichnis.`;
 }
 
 // Returns the exit code; setting it lets Node flush the output before it ends.
@@ -37,28 +28,13 @@ function main(args: string[]): number {
     return 2;
   }
 
-  let bytes: Buffer;
-  try {
-    bytes = readFileSync(file);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      console.error(missingMessage(file, args.length === 0));
-    } else {
-      console.error(
-        `Die Datei ${file} lässt sich nicht lesen. Ist es eine Datei, und darfst du sie lesen?`,
-      );
-    }
-    return 1;
-  }
-  // Without this check a wrong byte silently becomes "�".
-  if (!isUtf8(bytes)) {
-    console.error(
-      `Die Datei ${file} ist nicht in UTF-8 gespeichert. Speichere sie in UTF-8 neu.`,
-    );
+  const loaded = load(file, args.length === 0);
+  if (!loaded.ok) {
+    console.error(loaded.message);
     return 1;
   }
 
-  const result = upcomingBirthdays(bytes.toString("utf8"), today);
+  const result = upcomingBirthdays(loaded.content, today);
   if (result.ok) {
     console.log(result.text);
     return 0;
