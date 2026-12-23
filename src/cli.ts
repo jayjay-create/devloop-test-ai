@@ -8,8 +8,8 @@ import {
   upcomingBirthdays,
 } from "./birthdays.ts";
 import { load } from "./load.ts";
-import { renderPage } from "./page.ts";
-import { type Answer, plain, serve } from "./server.ts";
+import { type Problem, renderPage } from "./page.ts";
+import { type Answer, serve } from "./server.ts";
 
 const DEFAULT_PORT = 4747;
 
@@ -18,28 +18,28 @@ function localDay(now: Date): IsoDay {
   return isoDay(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-function brokenLines(file: string, errors: LineError[]): string {
-  return [
-    `Nichts aufgelistet. Bitte korrigiere diese Zeilen in ${file}:`,
-    ...errors.map(
+function brokenLines(file: string, errors: LineError[]): Required<Problem> {
+  return {
+    message: `Nichts aufgelistet. Bitte korrigiere diese Zeilen in ${file}:`,
+    lines: errors.map(
       ({ line, content, reason }) => `Zeile ${line}: ${reason}: ${content}`,
     ),
-  ].join("\n");
+  };
 }
 
-// What a request for the page gets; a problem with the file is plain text.
+function htmlAnswer(status: number, body: string): Answer {
+  return { status, type: "text/html; charset=utf-8", body };
+}
+
+// What a request for the page gets.
 function webAnswer(file: string, isDefault: boolean, today: IsoDay): Answer {
-  const loaded = load(file, isDefault);
-  if (!loaded.ok) return plain(500, `${loaded.message}\n`);
+  const loaded = load(file, isDefault, "geburtstage --web");
+  if (!loaded.ok) return htmlAnswer(500, renderPage(loaded));
   const read = readUpcoming(loaded.content, today);
   if (!read.ok) {
-    return plain(500, `${brokenLines(file, read.errors)}\n`);
+    return htmlAnswer(500, renderPage(brokenLines(file, read.errors)));
   }
-  return {
-    status: 200,
-    type: "text/html; charset=utf-8",
-    body: renderPage(read),
-  };
+  return htmlAnswer(200, renderPage(read));
 }
 
 // The address is printed anyway, so a browser that does not open is no error.
@@ -86,6 +86,12 @@ function main(args: string[]): number {
         );
         openBrowser(url);
       },
+      (url) => {
+        console.error(
+          `Die Adresse ${url} ist belegt. Läuft die Karte schon? Dann öffne die Adresse, oder beende das laufende Programm mit Strg+C und starte neu.`,
+        );
+        process.exitCode = 1;
+      },
     );
     return 0;
   }
@@ -101,7 +107,8 @@ function main(args: string[]): number {
     console.log(result.text);
     return 0;
   }
-  console.error(brokenLines(file, result.errors));
+  const { message, lines } = brokenLines(file, result.errors);
+  console.error([message, ...lines].join("\n"));
   return 1;
 }
 

@@ -19,6 +19,11 @@ const NOW = `Anna; 23.12.1990
 Ben; 23.12.
 Cem; 30.12.2000
 `;
+// Broken lines, one of them a single long word.
+const LONG = "Mustermannhausenberger".repeat(3);
+const BROKEN = `Anna; 31.02.1990
+${LONG}
+`;
 
 // Starts --web on a file with this content and gives its address.
 const test = base.extend<{ serve: (content: string) => Promise<string> }>({
@@ -108,6 +113,16 @@ const facts = [
       "Mittwoch, 23.12.",
       "Cem",
       "Mittwoch, 30.12. · in 7 Tagen · wird 26",
+    ],
+  },
+  {
+    state: "broken lines",
+    content: BROKEN,
+    shown: [
+      "Hoppla!",
+      "Bitte korrigiere diese Zeilen in geburtstage.txt:",
+      "Zeile 1: diesen Tag gibt es nicht: Anna; 31.02.1990",
+      `mit genau einem „;“: ${LONG}`,
     ],
   },
 ];
@@ -252,6 +267,7 @@ for (const [state, content] of [
   ["several on the nearest day", SOON],
   ["a birthday today", NOW],
   ["nobody", ""],
+  ["broken lines", BROKEN],
 ]) {
   test(`light and dark differ and both stay readable: ${state}`, async ({
     page,
@@ -297,4 +313,14 @@ test("loading the page makes no request to another host", async ({
   await page.goto(url, { waitUntil: "networkidle" });
   expect(hosts.length).toBeGreaterThan(0);
   expect(hosts.filter((host) => host !== new URL(url).host)).toEqual([]);
+});
+
+test("the heading of a problem is in the script of the card", async ({
+  page,
+  serve,
+}) => {
+  await page.goto(await serve(BROKEN));
+  const heading = page.getByRole("heading", { name: "Hoppla!" });
+  await expect(heading).toHaveCSS("font-family", /^"Snell Roundhand"/);
+  await expect(heading).toHaveCSS("font-weight", "700");
 });

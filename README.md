@@ -34,6 +34,11 @@ The page is tested in Chromium. Install it once with
 The page is reachable from this machine only and loads nothing from elsewhere.
 Every reload reads the file and the date anew.
 
+A missing, unreadable or non-UTF-8 file and broken lines are explained on the
+page. The command keeps running, so fix the file and reload. If the address is
+already in use, for example by a second start, the terminal says so and the
+command ends.
+
 ## File format
 
 UTF-8 text, one person per line:
@@ -57,7 +62,7 @@ reason.
 | Code | Meaning |
 |------|---------|
 | 0 | The list, or the sentence that nobody has a birthday |
-| 1 | Broken lines, or the file is missing, unreadable or not UTF-8 |
+| 1 | Broken lines, or the file is missing, unreadable or not UTF-8; with `--web` only an address already in use |
 | 2 | Wrong call: more than one file, `--web` not first, or an invalid `GEBURTSTAGE_HEUTE` |
 
 `GEBURTSTAGE_HEUTE=YYYY-MM-DD` replaces the clock, for tests and demonstrations.
