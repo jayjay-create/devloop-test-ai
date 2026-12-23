@@ -151,33 +151,53 @@ test("at 1200 px the halves stand side by side", async ({ page, serve }) => {
   expect(inside.bottom).toBe(front.bottom);
 });
 
-// Every word of a name that is spread over more than one line. A line may
-// break after a hyphen, so each side of it counts as a word of its own.
+// Every word of a name, or of the sentence about it, that is spread over more
+// than one line. A line may break after a hyphen, so each side of it counts as
+// a word of its own.
 function splitWords(page: Page) {
-  return page.locator("h1, li b").evaluateAll((names) =>
-    names.flatMap((name) => {
-      const text = name.firstChild as Text;
-      return [...text.data.matchAll(/[^\s-]+-?/g)].flatMap((word) => {
-        const range = document.createRange();
-        range.setStart(text, word.index);
-        range.setEnd(text, word.index + word[0].length);
-        return range.getClientRects().length > 1 ? [word[0]] : [];
-      });
+  return page.locator("h1, li b, .wish").evaluateAll((elements) =>
+    elements.flatMap((element) => {
+      const split: string[] = [];
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const text = texts.currentNode as Text;
+        for (const word of text.data.matchAll(/[^\s-]+-?/g)) {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          if (range.getClientRects().length > 1) split.push(word[0]);
+        }
+      }
+      return split;
     }),
   );
 }
 
+// Names that are hard to fit: capitals, spaces that do not break, and long
+// words, on both halves.
+const WIDE = `MAXIMILIAN; 24.12.1989
+Anna\u00a0Magdalena\u00a0Sophie\u00a0Charlotte; 24.12.
+Mustermannhausenberger; 24.12.
+Bartholomäus Oberschwarzenbacher; 05.01.1950
+SCHWARZENBERGER; 06.01.
+`;
+
 // 721 px is the narrowest window with the halves side by side.
-for (const width of [390, 721, 1200]) {
-  test(`at ${width} px no name is broken inside a word`, async ({
-    page,
-    serve,
-  }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto(await serve(SOON));
-    await expect(page.locator("h1").first()).toBeVisible();
-    expect(await splitWords(page)).toEqual([]);
-  });
+for (const width of [320, 390, 721, 1200]) {
+  for (const [state, content] of [
+    ["everyday names", SOON],
+    ["names hard to fit", WIDE],
+  ]) {
+    test(`at ${width} px no name is broken inside a word: ${state}`, async ({
+      page,
+      serve,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(await serve(content));
+      await expect(page.locator("h1").first()).toBeVisible();
+      expect(await splitWords(page)).toEqual([]);
+    });
+  }
 }
 
 // The backgrounds of the page, and every text on the card that has less
@@ -203,7 +223,7 @@ function colours(page: Page) {
     while (texts.nextNode()) {
       const element = texts.currentNode.parentElement;
       const text = texts.currentNode.textContent?.trim();
-      // Text inside an SVG would be drawn, not written; there is none.
+      // Runs of white space between the elements are no text to read.
       if (!element || !text) continue;
       const style = getComputedStyle(element);
       const size = Number.parseFloat(style.fontSize);
@@ -251,7 +271,7 @@ for (const [state, content] of [
 test("confetti falls on a birthday today", async ({ page, serve }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(await serve(NOW));
-  await expect(page.locator(".confetti i").first()).toBeAttached();
+  await expect(page.locator(".confetti i").first()).toBeVisible();
   // The pieces start above the window and have to come into it.
   await expect(page.locator(".confetti i").first()).toBeInViewport();
 });

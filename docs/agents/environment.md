@@ -31,8 +31,7 @@ only `--web` starts a process that stays and takes a port.
 ## Installed outside the project
 
 - Chromium of Playwright, a few hundred MB: `npx playwright install chromium`,
-  into `~/Library/Caches/ms-playwright/` (`chromium-1260`,
-  `chromium_headless_shell-1260`).
+  into `~/Library/Caches/ms-playwright/`.
 
 ## Language
 

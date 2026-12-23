@@ -26,13 +26,13 @@ body{--table:#66735f;--paper:#fff5e4;--ink:#33201a;--red:#e2402a;--sand:#d9c29a;
 .front{background:linear-gradient(90deg,transparent 92%,#0002);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
 .front.now{background:var(--sand);--red:#9a4a32;--balloon:var(--red)}
 .lead{font-size:24px;font-style:italic}
-h1{font:700 clamp(64px,10vw,116px)/1.05 "Snell Roundhand","Apple Chancery",cursive;font-size:max(24px,min(clamp(64px,10vw,116px),100cqi / var(--fit)));color:var(--red);max-width:100%}
-.wish{font-size:28px;line-height:1.3}
+h1{font:700 max(20px,min(clamp(64px,10vw,116px),100cqi / var(--fit)))/1.05 "Snell Roundhand","Apple Chancery",cursive;color:var(--red);max-width:100%}
+.wish{font-size:max(18px,min(28px,100cqi / var(--fit)));line-height:1.3}
 .date{font-size:19px}
 .inside{background:linear-gradient(90deg,#0001,transparent 10%)}
 h2{font:700 34px "Snell Roundhand","Apple Chancery",cursive;color:var(--green);margin-bottom:8px}
 li{list-style:none;padding:16px 0;border-bottom:2px dotted color-mix(in srgb,var(--sand) 70%,transparent)}
-li b{display:block;font:700 34px "Snell Roundhand","Apple Chancery",cursive;font-size:max(20px,min(34px,100cqi / var(--fit)))}
+li b{display:block;font:700 max(20px,min(34px,100cqi / var(--fit))) "Snell Roundhand","Apple Chancery",cursive}
 li span{font-size:18px}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .confetti i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3.5s linear forwards}
@@ -99,13 +99,29 @@ function balloon(x: number, y: number, colour: string, tilt: number): string {
 
 const BALLOONS = `<svg viewBox="0 0 300 240" width="300" role="img" aria-label="Luftballons">${balloon(82, 80, "var(--balloon,var(--sand))", -14)}${balloon(218, 84, "#178a5a", 14)}${balloon(150, 56, "#6d5a7e", 0)}</svg>`;
 
-// The width of the longest word of a name in ems, on the generous side, so
-// that the style can shrink the name until that word fits on one line. A line
-// may break after a hyphen.
+// Spaces that do not break would hold several words on one line.
+function breakable(name: string): string {
+  return name.replace(/[\u00a0\u2007\u202f]/g, " ");
+}
+
+// How wide a letter is in ems, on the generous side: the fonts differ from one
+// machine to the next.
+function ems(letter: string): number {
+  if (/[MW]/.test(letter)) return 1.1;
+  if (/[mw]/.test(letter)) return 0.85;
+  if (/\p{Lu}/u.test(letter)) return 1;
+  if (/[\p{Script=Latin}\p{P}]/u.test(letter)) return 0.6;
+  return 1.1;
+}
+
+// The width of the widest word of a name in ems, so that the style can shrink
+// the name until that word fits on one line. A line may break after a hyphen.
 function fit(name: string): string {
   const words = name.match(/[^\s-]+-?/g) ?? [];
-  const longest = Math.max(1, ...words.map((word) => word.length));
-  return `--fit:${(longest * 0.65 + 0.4).toFixed(2)}`;
+  const widths = words.map((word) =>
+    [...word].reduce((sum, letter) => sum + ems(letter), 0.2),
+  );
+  return `--fit:${Math.max(1, ...widths).toFixed(2)}`;
 }
 
 // The large half: everybody who celebrates on the nearest day.
@@ -115,11 +131,11 @@ function front(nearest: Upcoming[]): string {
   const when = label[0].toUpperCase() + label.slice(1);
   const verb = nearest.length === 1 ? "feiert" : "feiern";
   const people = nearest.map(({ name, date, age }) => {
-    const shown = escapeHtml(name);
+    const shown = escapeHtml(breakable(name));
     const turns = age ? `wird ${age}` : "hat Geburtstag";
-    return `<h1 style="${fit(name)}">${shown}</h1>
+    return `<h1 style="${fit(breakable(name))}">${shown}</h1>
 ${age ? cake(age) : BALLOONS}
-<p class="wish">${days === 0 ? "Heute! " : ""}${shown} ${turns}.</p>
+<p class="wish" style="${fit(breakable(name))}">${days === 0 ? "Heute! " : ""}${shown} ${turns}.</p>
 <p class="date">${dateLabel(date)}</p>`;
   });
   return `<section class="front${days === 0 ? " now" : ""}">
@@ -133,7 +149,7 @@ function inside(later: Upcoming[]): string {
   const items = later.map(({ name, date, days, age }) => {
     const facts = [dateLabel(date), distanceLabel(days)];
     if (age) facts.push(`wird ${age}`);
-    return `<li><b style="${fit(name)}">${escapeHtml(name)}</b><span>${facts.join(" · ")}</span></li>`;
+    return `<li><b style="${fit(breakable(name))}">${escapeHtml(breakable(name))}</b><span>${facts.join(" · ")}</span></li>`;
   });
   const content =
     items.length > 0
