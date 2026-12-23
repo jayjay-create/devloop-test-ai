@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { upcomingBirthdays } from "../src/birthdays.ts";
+import { readUpcoming, upcomingBirthdays } from "../src/birthdays.ts";
 
 // A zone with daylight saving, whatever the machine or the CI runner is set to.
 process.env.TZ = "Europe/Berlin";
@@ -220,4 +220,43 @@ test("control characters from the file never reach the terminal", () => {
   );
   const result = upcomingBirthdays("Ben\u0007 30.12.2000", "2026-12-23");
   assert.equal(!result.ok && result.errors[0].content, "Ben? 30.12.2000");
+});
+
+test("readUpcoming returns name, next day, days until and age, nearest first", () => {
+  const file = "Jan; 05.01.1990\nAnna; 23.12.1990\n";
+  assert.deepEqual(readUpcoming(file, "2026-12-23"), {
+    ok: true,
+    entries: [
+      { name: "Anna", date: "2026-12-23", days: 0, age: 36 },
+      { name: "Jan", date: "2027-01-05", days: 13, age: 37 },
+    ],
+  });
+});
+
+test("readUpcoming gives no age without a year or at age 0", () => {
+  const file = "Ohne; 24.12.\nBaby; 25.12.2025\nNeu; 23.12.2026\n";
+  assert.deepEqual(readUpcoming(file, "2026-12-23"), {
+    ok: true,
+    entries: [
+      { name: "Neu", date: "2026-12-23", days: 0 },
+      { name: "Ohne", date: "2026-12-24", days: 1 },
+      { name: "Baby", date: "2026-12-25", days: 2, age: 1 },
+    ],
+  });
+});
+
+test("readUpcoming moves 29 February to the 28th in a year without it", () => {
+  assert.deepEqual(readUpcoming("Leo; 29.02.2000\n", "2027-02-27"), {
+    ok: true,
+    entries: [{ name: "Leo", date: "2027-02-28", days: 1, age: 27 }],
+  });
+});
+
+test("readUpcoming returns the line errors and no entries", () => {
+  assert.deepEqual(readUpcoming("Anna; 24.12.\nBen; 31.02.\n", "2026-12-23"), {
+    ok: false,
+    errors: [
+      { line: 2, content: "Ben; 31.02.", reason: "diesen Tag gibt es nicht" },
+    ],
+  });
 });
