@@ -164,3 +164,46 @@ test("someone born today is listed without an age", () => {
     text: "23.12. (heute)  Mia",
   });
 });
+
+test("each kind of broken line is not ok and says why", () => {
+  const noSemicolon = "erwartet wird „Name; TT.MM.JJJJ“ mit genau einem „;“";
+  const noDate = "das Datum ist nicht TT.MM.JJJJ oder TT.MM.";
+  const noDay = "diesen Tag gibt es nicht";
+  for (const [content, reason] of [
+    ["Anna; 31.02.1990", noDay],
+    ["Anna; 29.02.2023", noDay],
+    ["Anna 24.12.1990", noSemicolon],
+    ["Anna; Ben; 24.12.1990", noSemicolon],
+    ["; 24.12.1990", "der Name fehlt"],
+    ["Anna; 1.1.1990", noDate],
+  ]) {
+    assert.deepEqual(
+      upcomingBirthdays(content, "2026-12-23"),
+      { ok: false, errors: [{ line: 1, content, reason }] },
+      content,
+    );
+  }
+});
+
+test("a date of birth in the future is a broken line", () => {
+  const content = "Mia; 24.12.2026";
+  assert.deepEqual(upcomingBirthdays(content, "2026-12-23"), {
+    ok: false,
+    errors: [
+      { line: 1, content, reason: "das Geburtsdatum liegt in der Zukunft" },
+    ],
+  });
+});
+
+test("all broken lines are reported, numbers counting every line", () => {
+  const file =
+    "# Familie\r\n\r\nBen; 31.02.1990\r\nAnna; 24.12.1990\r\n  # Freunde\r\nOhne Semikolon\r\n";
+  const result = upcomingBirthdays(file, "2026-12-23");
+  assert.deepEqual(
+    !result.ok && result.errors.map(({ line, content }) => [line, content]),
+    [
+      [3, "Ben; 31.02.1990"],
+      [6, "Ohne Semikolon"],
+    ],
+  );
+});
