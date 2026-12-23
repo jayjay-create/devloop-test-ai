@@ -22,17 +22,17 @@ svg{display:block;max-width:100%}
 body{--table:#66735f;--paper:#fff5e4;--ink:#33201a;--red:#e2402a;--sand:#d9c29a;--green:#178a5a;min-height:100vh;overflow-x:hidden;display:grid;place-items:center;padding:40px 16px;background:var(--table);color:var(--ink);font-family:Cochin,Baskerville,Georgia,serif}
 .card{display:grid;grid-template-columns:1fr 1fr;width:min(980px,100%);background:var(--paper);box-shadow:0 30px 50px -20px #0009;transform:rotate(-.6deg)}
 .card.empty{display:block;padding:64px 36px;text-align:center;font-size:28px}
-.front,.inside{padding:40px 36px;min-width:0;overflow-wrap:anywhere}
+.front,.inside{padding:40px 36px;min-width:0;overflow-wrap:anywhere;container-type:inline-size}
 .front{background:linear-gradient(90deg,transparent 92%,#0002);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
 .front.now{background:var(--sand);--red:#9a4a32;--balloon:var(--red)}
 .lead{font-size:24px;font-style:italic}
-h1{font:700 clamp(64px,10vw,116px)/1.05 "Snell Roundhand","Apple Chancery",cursive;color:var(--red);max-width:100%}
+h1{font:700 clamp(64px,10vw,116px)/1.05 "Snell Roundhand","Apple Chancery",cursive;font-size:max(24px,min(clamp(64px,10vw,116px),100cqi / var(--fit)));color:var(--red);max-width:100%}
 .wish{font-size:28px;line-height:1.3}
 .date{font-size:19px}
 .inside{background:linear-gradient(90deg,#0001,transparent 10%)}
 h2{font:700 34px "Snell Roundhand","Apple Chancery",cursive;color:var(--green);margin-bottom:8px}
 li{list-style:none;padding:16px 0;border-bottom:2px dotted color-mix(in srgb,var(--sand) 70%,transparent)}
-li b{display:block;font:700 34px "Snell Roundhand","Apple Chancery",cursive}
+li b{display:block;font:700 34px "Snell Roundhand","Apple Chancery",cursive;font-size:max(20px,min(34px,100cqi / var(--fit)))}
 li span{font-size:18px}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .confetti i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3.5s linear forwards}
@@ -99,6 +99,15 @@ function balloon(x: number, y: number, colour: string, tilt: number): string {
 
 const BALLOONS = `<svg viewBox="0 0 300 240" width="300" role="img" aria-label="Luftballons">${balloon(82, 80, "var(--balloon,var(--sand))", -14)}${balloon(218, 84, "#178a5a", 14)}${balloon(150, 56, "#6d5a7e", 0)}</svg>`;
 
+// The width of the longest word of a name in ems, on the generous side, so
+// that the style can shrink the name until that word fits on one line. A line
+// may break after a hyphen.
+function fit(name: string): string {
+  const words = name.match(/[^\s-]+-?/g) ?? [];
+  const longest = Math.max(1, ...words.map((word) => word.length));
+  return `--fit:${(longest * 0.65 + 0.4).toFixed(2)}`;
+}
+
 // The large half: everybody who celebrates on the nearest day.
 function front(nearest: Upcoming[]): string {
   const { days } = nearest[0];
@@ -108,7 +117,7 @@ function front(nearest: Upcoming[]): string {
   const people = nearest.map(({ name, date, age }) => {
     const shown = escapeHtml(name);
     const turns = age ? `wird ${age}` : "hat Geburtstag";
-    return `<h1>${shown}</h1>
+    return `<h1 style="${fit(name)}">${shown}</h1>
 ${age ? cake(age) : BALLOONS}
 <p class="wish">${days === 0 ? "Heute! " : ""}${shown} ${turns}.</p>
 <p class="date">${dateLabel(date)}</p>`;
@@ -124,7 +133,7 @@ function inside(later: Upcoming[]): string {
   const items = later.map(({ name, date, days, age }) => {
     const facts = [dateLabel(date), distanceLabel(days)];
     if (age) facts.push(`wird ${age}`);
-    return `<li><b>${escapeHtml(name)}</b><span>${facts.join(" · ")}</span></li>`;
+    return `<li><b style="${fit(name)}">${escapeHtml(name)}</b><span>${facts.join(" · ")}</span></li>`;
   });
   const content =
     items.length > 0

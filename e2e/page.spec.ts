@@ -151,6 +151,35 @@ test("at 1200 px the halves stand side by side", async ({ page, serve }) => {
   expect(inside.bottom).toBe(front.bottom);
 });
 
+// Every word of a name that is spread over more than one line. A line may
+// break after a hyphen, so each side of it counts as a word of its own.
+function splitWords(page: Page) {
+  return page.locator("h1, li b").evaluateAll((names) =>
+    names.flatMap((name) => {
+      const text = name.firstChild as Text;
+      return [...text.data.matchAll(/[^\s-]+-?/g)].flatMap((word) => {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        return range.getClientRects().length > 1 ? [word[0]] : [];
+      });
+    }),
+  );
+}
+
+// 721 px is the narrowest window with the halves side by side.
+for (const width of [390, 721, 1200]) {
+  test(`at ${width} px no name is broken inside a word`, async ({
+    page,
+    serve,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(await serve(SOON));
+    await expect(page.locator("h1").first()).toBeVisible();
+    expect(await splitWords(page)).toEqual([]);
+  });
+}
+
 // The backgrounds of the page, and every text on the card that has less
 // contrast than WCAG AA asks for: 3 for large text, else 4.5.
 function colours(page: Page) {
