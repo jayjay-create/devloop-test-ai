@@ -3,9 +3,16 @@
 
 ## Running it
 
-The project holds no code yet. Once it does, note here the processes, their order
-and ports, what to pull after a new dependency or setting, and which runs cost
-money.
+A command-line tool: no processes, no ports, no services, no run costs money.
+
+- Node.js 22.18 or newer, which runs the TypeScript files directly; there is no
+  build step and there are no runtime dependencies.
+- After a clone or a changed dependency: `npm ci` (development dependencies only:
+  `typescript`, `@types/node`, `@biomejs/biome`).
+- Run it: `node src/cli.ts [file]`. Without an argument it reads
+  `geburtstage.txt` of the current directory.
+- `GEBURTSTAGE_HEUTE=YYYY-MM-DD` replaces the clock, for tests and demonstrations.
+- Tests: `npm test`. A single one: `node --test --test-name-pattern="<name>"`.
 
 ## Language
 
