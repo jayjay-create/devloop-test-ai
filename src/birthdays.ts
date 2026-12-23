@@ -34,7 +34,7 @@ function parseToday(today: IsoDay) {
 }
 
 // Returns the record, or the reason why the line is not one.
-function parseRecord(line: string) {
+function parseRecord(line: string, todayNumber: number) {
   const parts = line.split(";").map((part) => part.trim());
   if (parts.length !== 2) {
     return "erwartet wird „Name; TT.MM.JJJJ“ mit genau einem „;“";
@@ -47,6 +47,12 @@ function parseRecord(line: string) {
   const checkYear = Number(year ?? ANY_LEAP_YEAR);
   if (!isRealDay(checkYear, Number(month), Number(day))) {
     return "diesen Tag gibt es nicht";
+  }
+  if (
+    year &&
+    dayNumber(Number(year), Number(month), Number(day)) > todayNumber
+  ) {
+    return "das Geburtsdatum liegt in der Zukunft";
   }
   return { name, day, month, year: year ? Number(year) : undefined };
 }
@@ -63,24 +69,17 @@ export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
   const entries: { days: number; text: string }[] = [];
   const errors: LineError[] = [];
   for (const [index, line] of fileContent.split(/\r\n?|\n/).entries()) {
-    // trim() also takes the BOM.
-    const content = line.trim();
+    // trim() also takes the BOM. Names and broken lines are printed, so no
+    // control character may steer the terminal.
+    const content = line.trim().replace(/(?!\t)\p{Cc}/gu, "?");
     if (content === "" || content.startsWith("#")) continue;
-    const record = parseRecord(content);
+    const record = parseRecord(content, todayNumber);
     if (typeof record === "string") {
       errors.push({ line: index + 1, content, reason: record });
       continue;
     }
     const birthMonth = Number(record.month);
     const birthDay = Number(record.day);
-    if (
-      record.year !== undefined &&
-      dayNumber(record.year, birthMonth, birthDay) > todayNumber
-    ) {
-      const reason = "das Geburtsdatum liegt in der Zukunft";
-      errors.push({ line: index + 1, content, reason });
-      continue;
-    }
     const inYear = (y: number) =>
       dayNumber(y, birthMonth, dayOfMonthIn(y, birthMonth, birthDay));
     const birthdayYear = inYear(year) < todayNumber ? year + 1 : year;

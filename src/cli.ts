@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isUtf8 } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type IsoDay, upcomingBirthdays } from "./birthdays.ts";
@@ -49,18 +50,15 @@ function main(args: string[]): number {
     }
     return 1;
   }
-  let content: string;
-  try {
-    // fatal: without it a wrong byte silently becomes "�".
-    content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
+  // Without this check a wrong byte silently becomes "�".
+  if (!isUtf8(bytes)) {
     console.error(
       `Die Datei ${file} ist nicht in UTF-8 gespeichert. Speichere sie in UTF-8 neu.`,
     );
     return 1;
   }
 
-  const result = upcomingBirthdays(content, today);
+  const result = upcomingBirthdays(bytes.toString("utf8"), today);
   if (result.ok) {
     console.log(result.text);
     return 0;

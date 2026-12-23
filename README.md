@@ -29,7 +29,7 @@ UTF-8 text, one person per line:
 - Someone born on 29 February is listed on 28 February in years without that day.
 
 A broken line (no such day, a date of birth in the future, no name, not exactly
-one `;`) stops the whole list. Every broken line is named with its number and the
+one `;`, a date in another format) stops the whole list. Every broken line is named with its number and the
 reason.
 
 ## Exit codes

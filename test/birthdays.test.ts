@@ -176,6 +176,8 @@ test("each kind of broken line is not ok and says why", () => {
     ["Anna; Ben; 24.12.1990", noSemicolon],
     ["; 24.12.1990", "der Name fehlt"],
     ["Anna; 1.1.1990", noDate],
+    ["Anna; 24.12.90", noDate],
+    ["Anna; am 24.12.1990", noDate],
   ]) {
     assert.deepEqual(
       upcomingBirthdays(content, "2026-12-23"),
@@ -206,4 +208,16 @@ test("all broken lines are reported, numbers counting every line", () => {
       [6, "Ohne Semikolon"],
     ],
   );
+});
+
+test("control characters from the file never reach the terminal", () => {
+  assert.deepEqual(
+    upcomingBirthdays("An\u001b[31mna; 24.12.1989", "2026-12-23"),
+    {
+      ok: true,
+      text: "24.12. (morgen)  An?[31mna wird 37",
+    },
+  );
+  const result = upcomingBirthdays("Ben\u0007 30.12.2000", "2026-12-23");
+  assert.equal(!result.ok && result.errors[0].content, "Ben? 30.12.2000");
 });

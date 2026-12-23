@@ -101,6 +101,14 @@ test("a broken file lists nothing and names every broken line", () => {
   });
 });
 
+test("a broken argument file is named as typed", () => {
+  const folder = folderWith({ "freunde.txt": "Cem 30.12.2000\n" });
+  const { stderr } = run(folder, ["freunde.txt"], {
+    GEBURTSTAGE_HEUTE: "2026-12-23",
+  });
+  assert.match(stderr, /diese Zeilen in freunde\.txt:/);
+});
+
 test("a missing default file says to create it or name one", () => {
   const folder = realpathSync(folderWith({}));
   assert.deepEqual(run(folder, [], { GEBURTSTAGE_HEUTE: "2026-12-23" }), {
