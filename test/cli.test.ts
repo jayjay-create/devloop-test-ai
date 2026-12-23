@@ -39,11 +39,11 @@ function run(
 
 test("without an argument it reads geburtstage.txt of the current directory", () => {
   const folder = folderWith({
-    "geburtstage.txt": "Ben; 30.12.2000\nAnna; 24.12.1989\n",
+    "geburtstage.txt": "Ben; 08.06.2000\nAnna; 02.06.1989\n",
   });
-  assert.deepEqual(run(folder, [], { GEBURTSTAGE_HEUTE: "2026-12-23" }), {
+  assert.deepEqual(run(folder, [], { GEBURTSTAGE_HEUTE: "2030-06-01" }), {
     status: 0,
-    stdout: "24.12. (morgen)  Anna wird 37\n30.12. (in 7 Tagen)  Ben wird 26\n",
+    stdout: "02.06. (morgen)  Anna wird 41\n08.06. (in 7 Tagen)  Ben wird 30\n",
     stderr: "",
   });
 });
