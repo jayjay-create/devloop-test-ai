@@ -63,6 +63,8 @@ test("a line that cannot be read makes the result not ok", () => {
     "Monat; 01.13.1990",
     "Kurz; 1.1.1990",
     "Lang; 24.12.19901",
+    "Ohne Punkt; 24.12",
+    "April; 31.04.",
   ].join("\n");
   const result = upcomingBirthdays(file, "2026-12-23");
   assert.equal(result.ok, false);
@@ -117,4 +119,48 @@ test("a today that is no real day throws", () => {
   for (const today of ["2026-02-30", "2026-13-01", "morgen", "2026-1-1", ""]) {
     assert.throws(() => upcomingBirthdays("", today), RangeError, today);
   }
+});
+
+test("a line without a year is listed without wird N", () => {
+  assert.deepEqual(upcomingBirthdays("Anna; 24.12.\n", "2026-12-23"), {
+    ok: true,
+    text: "24.12. (morgen)  Anna",
+  });
+});
+
+test("29 February without a year is accepted", () => {
+  assert.deepEqual(upcomingBirthdays("Anna; 29.02.\n", "2028-02-29"), {
+    ok: true,
+    text: "29.02. (heute)  Anna",
+  });
+  assert.deepEqual(upcomingBirthdays("Anna; 29.02.\n", "2027-02-28"), {
+    ok: true,
+    text: "28.02. (heute)  Anna",
+  });
+});
+
+test("born on 29 February is listed on 28.02. in a common year, 29.02. in a leap year", () => {
+  for (const [today, text] of [
+    ["2027-02-28", "28.02. (heute)  Anna wird 27"],
+    ["2028-02-28", "29.02. (morgen)  Anna wird 28"],
+  ]) {
+    assert.deepEqual(upcomingBirthdays("Anna; 29.02.2000", today), {
+      ok: true,
+      text,
+    });
+  }
+});
+
+test("on 1 March before a leap year the next 29 February is outside the window", () => {
+  assert.deepEqual(upcomingBirthdays("Anna; 29.02.2000", "2027-03-01"), {
+    ok: true,
+    text: "In den nächsten 30 Tagen hat niemand Geburtstag.",
+  });
+});
+
+test("someone born today is listed without an age", () => {
+  assert.deepEqual(upcomingBirthdays("Mia; 23.12.2026", "2026-12-23"), {
+    ok: true,
+    text: "23.12. (heute)  Mia",
+  });
 });

@@ -4,6 +4,8 @@ export type Result =
   { ok: true; text: string } | { ok: false; errors: LineError[] };
 
 const WINDOW_DAYS = 30;
+// Stands in for a year left out: a leap year, so every day of a year is real.
+const ANY_LEAP_YEAR = 2000;
 
 // UTC has no daylight saving, so every day has the same length.
 function dayNumber(year: number, month: number, day: number): number {
@@ -17,6 +19,11 @@ function isRealDay(year: number, month: number, day: number): boolean {
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+// Only 29.02. is missing in some years; it then moves to the 28th.
+function dayOfMonthIn(year: number, month: number, day: number): number {
+  return isRealDay(year, month, day) ? day : 28;
+}
+
 function parseToday(today: IsoDay) {
   const match = /^(\d{4})-(\d\d)-(\d\d)$/.exec(today);
   const [year, month, day] = (match?.slice(1) ?? []).map(Number);
@@ -27,11 +34,12 @@ function parseToday(today: IsoDay) {
 }
 
 function parseRecord(line: string) {
-  const match = /^([^;]*[^;\s])\s*;\s*(\d\d)\.(\d\d)\.(\d{4})$/.exec(line);
+  const match = /^([^;]*[^;\s])\s*;\s*(\d\d)\.(\d\d)\.(\d{4})?$/.exec(line);
   if (!match) return undefined;
   const [, name, day, month, year] = match;
-  if (!isRealDay(Number(year), Number(month), Number(day))) return undefined;
-  return { name, day, month, year: Number(year) };
+  const checkYear = Number(year ?? ANY_LEAP_YEAR);
+  if (!isRealDay(checkYear, Number(month), Number(day))) return undefined;
+  return { name, day, month, year: year ? Number(year) : undefined };
 }
 
 function distanceLabel(days: number): string {
@@ -54,15 +62,21 @@ export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
       errors.push({ line: index + 1, content, reason: "nicht lesbar" });
       continue;
     }
+    const birthMonth = Number(record.month);
+    const birthDay = Number(record.day);
     const inYear = (y: number) =>
-      dayNumber(y, Number(record.month), Number(record.day));
+      dayNumber(y, birthMonth, dayOfMonthIn(y, birthMonth, birthDay));
     const birthdayYear = inYear(year) < todayNumber ? year + 1 : year;
     const days = inYear(birthdayYear) - todayNumber;
     if (days > WINDOW_DAYS) continue;
-    const age = birthdayYear - record.year;
+    // Without a year there is no age, and an age of 0 is not said.
+    const age =
+      record.year === undefined ? undefined : birthdayYear - record.year;
+    const ageText = age ? ` wird ${age}` : "";
+    const shownDay = dayOfMonthIn(birthdayYear, birthMonth, birthDay);
     entries.push({
       days,
-      text: `${record.day}.${record.month}. (${distanceLabel(days)})  ${record.name} wird ${age}`,
+      text: `${String(shownDay).padStart(2, "0")}.${record.month}. (${distanceLabel(days)})  ${record.name}${ageText}`,
     });
   }
   if (errors.length > 0) return { ok: false, errors };
