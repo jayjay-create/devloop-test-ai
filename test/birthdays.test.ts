@@ -282,6 +282,31 @@ function words(markup: string): string {
 
 const count = (markup: string, part: string) => markup.split(part).length - 1;
 
+// Every rect and ellipse of every picture lies within its viewBox.
+function assertInsidePicture(markup: string): void {
+  const pictures = [...markup.matchAll(/<svg viewBox="([^"]+)".*?<\/svg>/gs)];
+  assert.ok(pictures.length > 0);
+  for (const [picture, viewBox] of pictures) {
+    const [left, top, width, height] = viewBox.split(" ").map(Number);
+    for (const [shape] of picture.matchAll(/<(rect|ellipse) [^>]*>/g)) {
+      const at = (name: string) =>
+        Number(new RegExp(` ${name}="(-?[\\d.]+)"`).exec(shape)?.[1] ?? 0);
+      const [x, y, w, h] = shape.startsWith("<rect")
+        ? [at("x"), at("y"), at("width"), at("height")]
+        : [
+            at("cx") - at("rx"),
+            at("cy") - at("ry"),
+            2 * at("rx"),
+            2 * at("ry"),
+          ];
+      assert.ok(
+        x >= left && y >= top && x + w <= left + width && y + h <= top + height,
+        `outside ${viewBox}: ${shape}`,
+      );
+    }
+  }
+}
+
 test("the page has the nearest day on the left and the rest nearest first on the right", () => {
   const { page, left, right } = card(
     "Ben; 18.01.\nMira; 26.12.1989\nOma; 09.01.1947\n",
@@ -316,11 +341,7 @@ test("a known age gives one candle per year, also at a very high age", () => {
     assert.equal(count(left, 'class="candle"'), age, `${age}`);
     assert.match(left, new RegExp(`aria-label="Torte mit ${age} Kerzen?"`));
     assert.doesNotMatch(left, /Luftballons/);
-    // Every flame lies within the width of the picture, not only in the markup.
-    const width = Number(/viewBox="0 -?\d+ (\d+) /.exec(left)?.[1]);
-    for (const [, x] of left.matchAll(/class="flame" cx="(-?\d+)"/g)) {
-      assert.ok(Number(x) >= 4 && Number(x) <= width - 4, `${age}: ${x}`);
-    }
+    assertInsidePicture(left);
   }
 });
 
@@ -344,6 +365,7 @@ test("no age gives balloons and no age", () => {
     const { markup, left } = card(`Jonas; ${date}\n`);
     assert.match(left, /aria-label="Luftballons"/);
     assert.doesNotMatch(markup, /class="candle"|wird/);
+    assertInsidePicture(left);
   }
 });
 
@@ -353,6 +375,10 @@ test("a birthday today shows Heute!, the own colour and confetti", () => {
   assert.match(markup, /<section class="front now">/);
   assert.match(page, /\.front\.now\s*\{[^}]*background:var\(--gold\)/);
   assert.ok(count(markup, "<i style=") > 20);
+  // Every piece starts within the width of the window.
+  for (const [, at] of markup.matchAll(/<i style="left:(-?[\d.]+)%/g)) {
+    assert.ok(Number(at) >= 0 && Number(at) < 100, at);
+  }
   assert.match(markup, /<div class="confetti"/);
   assert.match(page, /animation:\s*fall/);
   assert.match(page, /@keyframes fall\s*\{/);
