@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { readUpcoming, upcomingBirthdays } from "../src/birthdays.ts";
 import { renderPage } from "../src/page.ts";
@@ -440,4 +441,18 @@ test("no balloon has the colour of the card today", () => {
   const today = /\.front\.now\{[^}]*\}/.exec(page)?.[0] ?? "";
   assert.match(left, /fill="var\(--balloon,#ffb300\)"/);
   assert.match(today, /--balloon:#ff4f86/);
+});
+
+// Pins the whole drawing: paths, transforms and styles can hide a part in ways
+// no single assertion lists. Update a value only after looking at the page.
+test("the page is drawn as it was looked at", () => {
+  for (const [file, pin] of [
+    ["Mira; 23.12.1989\nBen; 24.12.\n", "c3d9f9b1e324e66d"],
+    ["Jonas; 26.12.\nOma; 09.01.1947\n", "2a632ce26836f41a"],
+    ["", "abf470c650cd0e71"],
+  ]) {
+    const { page } = card(file);
+    const found = createHash("sha256").update(page).digest("hex").slice(0, 16);
+    assert.equal(found, pin, "look at the page, then update the value");
+  }
 });
