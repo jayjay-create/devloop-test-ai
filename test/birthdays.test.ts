@@ -392,3 +392,18 @@ test("the page references nothing outside itself and has no script", () => {
     /<script|<link|<img|<iframe|\ssrc=|\shref=|url\(|@import|https?:|\/\//,
   );
 });
+
+test("the icing ends where the cake does", () => {
+  const { left } = card("Mira; 26.12.1989\n");
+  // The drips run from the right edge (360) back to the left one, 32 each.
+  const drips = /v8(q[^z]*)z/.exec(left)?.[1] ?? "";
+  const steps = [...drips.matchAll(/-32 0/g)].length;
+  assert.equal(360 - steps * 32, 40);
+});
+
+test("no balloon has the colour of the card today", () => {
+  const { page, left } = card("Jonas; 23.12.\n");
+  const today = /\.front\.now\{[^}]*\}/.exec(page)?.[0] ?? "";
+  assert.match(left, /fill="var\(--balloon,#ffb300\)"/);
+  assert.match(today, /--balloon:#ff4f86/);
+});

@@ -23,7 +23,7 @@ body{--table:#2b47c9;--paper:#fff5e4;--ink:#33201a;--red:#e2402a;--gold:#ffb300;
 .card.empty{display:block;padding:64px 36px;text-align:center;font-size:28px}
 .front,.inside{padding:40px 36px;min-width:0;overflow-wrap:anywhere}
 .front{background:linear-gradient(90deg,transparent 92%,#0002);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
-.front.now{background:var(--gold);--red:#8f1d0f}
+.front.now{background:var(--gold);--red:#8f1d0f;--balloon:#ff4f86}
 .lead{font-size:24px;font-style:italic}
 h1{font:700 clamp(64px,10vw,116px)/1.05 "Snell Roundhand","Apple Chancery",cursive;color:var(--red);max-width:100%}
 .wish{font-size:28px;line-height:1.3}
@@ -77,7 +77,7 @@ function cake(age: number): string {
   const label = age === 1 ? "Torte mit 1 Kerze" : `Torte mit ${age} Kerzen`;
   return `<svg viewBox="0 ${top} 400 ${230 - top}" width="380" role="img" aria-label="${label}">${candles.join("")}
 <rect x="40" y="102" width="320" height="56" rx="10" fill="#ffc62e"/><rect x="24" y="152" width="352" height="66" rx="10" fill="#ff7a5c"/>
-<path d="M40 112q0-12 14-12h292q14 0 14 12v8q-16 22-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 16-32 0z" fill="#fff3f0"/>
+<path d="M40 112q0-12 14-12h292q14 0 14 12v8q-16 22-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 30-32 0-16 18-32 0-16 16-32 0z" fill="#fff3f0"/>
 <rect x="6" y="216" width="388" height="10" rx="5" fill="#4a0a2c"/></svg>`;
 }
 
@@ -85,7 +85,7 @@ function balloon(x: number, y: number, colour: string, tilt: number): string {
   return `<g transform="rotate(${tilt} ${x} ${y})"><path d="M${x} ${y + 48}Q${x - 14} ${y + 110} 150 236" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="${x}" cy="${y}" rx="40" ry="48" fill="${colour}"/><ellipse cx="${x - 14}" cy="${y - 18}" rx="9" ry="14" fill="#fff" opacity=".45"/></g>`;
 }
 
-const BALLOONS = `<svg viewBox="0 0 300 240" width="300" role="img" aria-label="Luftballons">${balloon(82, 80, "#ffb300", -14)}${balloon(218, 84, "#178a5a", 14)}${balloon(150, 56, "#2b47c9", 0)}</svg>`;
+const BALLOONS = `<svg viewBox="0 0 300 240" width="300" role="img" aria-label="Luftballons">${balloon(82, 80, "var(--balloon,#ffb300)", -14)}${balloon(218, 84, "#178a5a", 14)}${balloon(150, 56, "#2b47c9", 0)}</svg>`;
 
 // The large half: everybody who celebrates on the nearest day.
 function front(nearest: Upcoming[]): string {
