@@ -20,15 +20,53 @@ check:
 	done; \
 	if [ -n "$$red" ]; then echo "check: red:$$red"; exit 1; fi
 
-.PHONY: test-one
+BIOME := ./node_modules/.bin/biome
 
-test-one:
-	@echo "test-one: the check class unit is not set up yet"; exit 1
+.PHONY: fmt fmt-file fmt-write lint lint-file types
 
-.PHONY: fmt-write
+fmt:
+	$(BIOME) format .
+
+fmt-file:
+	@test -n "$(FILE)" || { echo "fmt-file: FILE=<path> is missing"; exit 1; }
+	$(BIOME) format --no-errors-on-unmatched "$(FILE)"
 
 fmt-write:
-	@echo "fmt-write: the check class format is not set up yet"; exit 1
+	$(BIOME) format --write .
+
+lint:
+	$(BIOME) lint --error-on-warnings .
+
+lint-file:
+	@test -n "$(FILE)" || { echo "lint-file: FILE=<path> is missing"; exit 1; }
+	$(BIOME) lint --error-on-warnings --no-errors-on-unmatched "$(FILE)"
+
+types:
+	./node_modules/.bin/tsc
+
+.PHONY: test-unit test-file test-e2e test-one
+
+test-unit:
+	node --test test/birthdays.test.ts
+
+test-file:
+	@test -n "$(FILE)" || { echo "test-file: FILE=<path> is missing"; exit 1; }
+	node --test "$(FILE)"
+
+test-e2e:
+	node --test test/cli.test.ts
+
+test-one:
+	@test -n "$(NAME)" || { echo "test-one: NAME=<test name> is missing"; exit 1; }
+	node --test --test-name-pattern="$(NAME)"
+
+.PHONY: scan-secrets scan-deps
+
+scan-secrets:
+	gitleaks git --no-banner --redact .
+
+scan-deps:
+	npm audit
 
 .PHONY: services-up
 
