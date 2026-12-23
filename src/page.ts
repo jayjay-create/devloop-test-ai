@@ -104,8 +104,8 @@ function breakable(name: string): string {
   return name.replace(/[\u00a0\u2007\u202f]/g, " ");
 }
 
-// How wide a letter is in ems, on the generous side: the fonts differ from one
-// machine to the next.
+// How wide a letter is in ems, on the generous side for the Mac fonts of the
+// style. With other fonts a name can still break inside a word.
 function ems(letter: string): number {
   if (/[MW]/.test(letter)) return 1.1;
   if (/[mw]/.test(letter)) return 0.85;

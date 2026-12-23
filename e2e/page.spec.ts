@@ -192,6 +192,8 @@ for (const width of [320, 390, 721, 1200]) {
       page,
       serve,
     }) => {
+      // Names are only promised to stay whole with the fonts of a Mac.
+      test.skip(process.platform !== "darwin", "needs the fonts of a Mac");
       await page.setViewportSize({ width, height: 800 });
       await page.goto(await serve(content));
       await expect(page.locator("h1").first()).toBeVisible();
