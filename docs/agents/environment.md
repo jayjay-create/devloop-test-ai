@@ -3,7 +3,8 @@
 
 ## Running it
 
-A command-line tool: no processes, no ports, no services, no run costs money.
+A command-line tool: no services, no run costs money. The list ends by itself;
+only `--web` starts a process that stays and takes a port.
 
 - Node.js 22.18 or newer, which runs the TypeScript files directly; there is no
   build step and there are no runtime dependencies.
@@ -11,6 +12,12 @@ A command-line tool: no processes, no ports, no services, no run costs money.
   `typescript`, `@types/node`, `@biomejs/biome`).
 - Run it: `node src/cli.ts [file]`. Without an argument it reads
   `geburtstage.txt` of the current directory.
+- The page: `node src/cli.ts --web [file]` serves it on
+  `http://127.0.0.1:4747/`, opens the browser (`open`, elsewhere `xdg-open`) and
+  runs until Ctrl+C.
+- For tests only: `GEBURTSTAGE_PORT` replaces the port (`0` picks a free one),
+  `GEBURTSTAGE_KEIN_BROWSER=1` keeps the browser closed. The tests expect port
+  4747 to be free; the one test that needs it is skipped otherwise.
 - `GEBURTSTAGE_HEUTE=YYYY-MM-DD` replaces the clock, for tests and demonstrations.
 - Tests: `npm test`. A single one: `node --test --test-name-pattern="<name>"`.
 - All blocking checks: `make check`. The secrets check needs `gitleaks` on the

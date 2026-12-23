@@ -2,10 +2,19 @@ export type IsoDay = string; // "YYYY-MM-DD"
 export type LineError = { line: number; content: string; reason: string };
 export type Result =
   { ok: true; text: string } | { ok: false; errors: LineError[] };
+export type Upcoming = {
+  name: string;
+  date: IsoDay; // the next birthday
+  days: number; // until then, 0 is today
+  age?: number; // the age reached; absent without a year and at 0
+};
+export type ReadResult =
+  { ok: true; entries: Upcoming[] } | { ok: false; errors: LineError[] };
 
-const WINDOW_DAYS = 30;
+export const WINDOW_DAYS = 30;
 // Stands in for a year left out: a leap year, so every day of a year is real.
 const ANY_LEAP_YEAR = 2000;
+export const NOBODY = `In den nächsten ${WINDOW_DAYS} Tagen hat niemand Geburtstag.`;
 
 // UTC has no daylight saving, so every day has the same length.
 function dayNumber(year: number, month: number, day: number): number {
@@ -22,6 +31,11 @@ function isRealDay(year: number, month: number, day: number): boolean {
 // Only 29.02. is missing in some years; it then moves to the 28th.
 function dayOfMonthIn(year: number, month: number, day: number): number {
   return isRealDay(year, month, day) ? day : 28;
+}
+
+export function isoDay(year: number, month: number, day: number): IsoDay {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${String(year).padStart(4, "0")}-${two(month)}-${two(day)}`;
 }
 
 function parseToday(today: IsoDay) {
@@ -57,16 +71,17 @@ function parseRecord(line: string, todayNumber: number) {
   return { name, day, month, year: year ? Number(year) : undefined };
 }
 
-function distanceLabel(days: number): string {
+export function distanceLabel(days: number): string {
   if (days === 0) return "heute";
   if (days === 1) return "morgen";
   return `in ${days} Tagen`;
 }
 
-export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
+// The birthdays of the window as data, nearest first.
+export function readUpcoming(fileContent: string, today: IsoDay): ReadResult {
   const { year, month, day } = parseToday(today);
   const todayNumber = dayNumber(year, month, day);
-  const entries: { days: number; text: string }[] = [];
+  const entries: Upcoming[] = [];
   const errors: LineError[] = [];
   for (const [index, line] of fileContent.split(/\r\n?|\n/).entries()) {
     // trim() also takes the BOM. Names and broken lines are printed, so no
@@ -85,22 +100,37 @@ export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
     const birthdayYear = inYear(year) < todayNumber ? year + 1 : year;
     const days = inYear(birthdayYear) - todayNumber;
     if (days > WINDOW_DAYS) continue;
-    // Without a year there is no age, and an age of 0 is not said.
-    const age =
-      record.year === undefined ? undefined : birthdayYear - record.year;
-    const ageText = age ? ` wird ${age}` : "";
-    const shownDay = dayOfMonthIn(birthdayYear, birthMonth, birthDay);
-    entries.push({
+    const entry: Upcoming = {
+      name: record.name,
+      date: isoDay(
+        birthdayYear,
+        birthMonth,
+        dayOfMonthIn(birthdayYear, birthMonth, birthDay),
+      ),
       days,
-      text: `${String(shownDay).padStart(2, "0")}.${record.month}. (${distanceLabel(days)})  ${record.name}${ageText}`,
-    });
+    };
+    // Without a year there is no age, and an age of 0 is not said.
+    if (record.year !== undefined && birthdayYear > record.year) {
+      entry.age = birthdayYear - record.year;
+    }
+    entries.push(entry);
   }
   if (errors.length > 0) return { ok: false, errors };
   // The sort is stable: the same day stays in file order.
   entries.sort((a, b) => a.days - b.days);
-  if (entries.length === 0) {
-    const text = `In den nächsten ${WINDOW_DAYS} Tagen hat niemand Geburtstag.`;
-    return { ok: true, text };
+  return { ok: true, entries };
+}
+
+export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
+  const result = readUpcoming(fileContent, today);
+  if (!result.ok) return result;
+  if (result.entries.length === 0) {
+    return { ok: true, text: NOBODY };
   }
-  return { ok: true, text: entries.map((entry) => entry.text).join("\n") };
+  const lines = result.entries.map(({ name, date, days, age }) => {
+    const [, month, day] = date.split("-");
+    const ageText = age ? ` wird ${age}` : "";
+    return `${day}.${month}. (${distanceLabel(days)})  ${name}${ageText}`;
+  });
+  return { ok: true, text: lines.join("\n") };
 }

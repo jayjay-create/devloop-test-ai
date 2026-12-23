@@ -1,30 +1,67 @@
 #!/usr/bin/env node
-import { isUtf8 } from "node:buffer";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { type IsoDay, upcomingBirthdays } from "./birthdays.ts";
+import { spawn } from "node:child_process";
+import {
+  type IsoDay,
+  isoDay,
+  type LineError,
+  readUpcoming,
+  upcomingBirthdays,
+} from "./birthdays.ts";
+import { load } from "./load.ts";
+import { renderPage } from "./page.ts";
+import { type Answer, plain, serve } from "./server.ts";
+
+const DEFAULT_PORT = 4747;
 
 // The local day of the clock, not the UTC day of toISOString().
 function localDay(now: Date): IsoDay {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+  return isoDay(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-function missingMessage(file: string, isDefault: boolean): string {
-  if (isDefault) {
-    return `Die Datei ${resolve(file)} fehlt. Lege sie an, eine Person je Zeile („Name; TT.MM.JJJJ“), oder nenne eine andere: geburtstage <Datei>`;
+function brokenLines(file: string, errors: LineError[]): string {
+  return [
+    `Nichts aufgelistet. Bitte korrigiere diese Zeilen in ${file}:`,
+    ...errors.map(
+      ({ line, content, reason }) => `Zeile ${line}: ${reason}: ${content}`,
+    ),
+  ].join("\n");
+}
+
+// What a request for the page gets; a problem with the file is plain text.
+function webAnswer(file: string, isDefault: boolean, today: IsoDay): Answer {
+  const loaded = load(file, isDefault);
+  if (!loaded.ok) return plain(500, `${loaded.message}\n`);
+  const read = readUpcoming(loaded.content, today);
+  if (!read.ok) {
+    return plain(500, `${brokenLines(file, read.errors)}\n`);
   }
-  return `Die Datei ${file} gibt es nicht. Prüfe den Pfad; er gilt ab dem aktuellen Verzeichnis.`;
+  return {
+    status: 200,
+    type: "text/html; charset=utf-8",
+    body: renderPage(read),
+  };
+}
+
+// The address is printed anyway, so a browser that does not open is no error.
+function openBrowser(url: string): void {
+  if (process.env.GEBURTSTAGE_KEIN_BROWSER === "1") return;
+  const opener = process.platform === "darwin" ? "open" : "xdg-open";
+  spawn(opener, [url], { stdio: "ignore", detached: true })
+    .on("error", () => {})
+    .unref();
 }
 
 // Returns the exit code; setting it lets Node flush the output before it ends.
 function main(args: string[]): number {
-  const today = process.env.GEBURTSTAGE_HEUTE ?? localDay(new Date());
-  const file = args[0] ?? "geburtstage.txt";
+  const clock = () => process.env.GEBURTSTAGE_HEUTE ?? localDay(new Date());
+  const today = clock();
+  const web = args[0] === "--web";
+  const files = web ? args.slice(1) : args;
+  const file = files[0] ?? "geburtstage.txt";
+  const isDefault = files.length === 0;
 
-  if (args.length > 1) {
-    console.error("Aufruf: geburtstage [Datei]");
+  if (files.length > 1 || files.includes("--web")) {
+    console.error("Aufruf: geburtstage [--web] [Datei]");
     return 2;
   }
   try {
@@ -37,38 +74,34 @@ function main(args: string[]): number {
     return 2;
   }
 
-  let bytes: Buffer;
-  try {
-    bytes = readFileSync(file);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      console.error(missingMessage(file, args.length === 0));
-    } else {
-      console.error(
-        `Die Datei ${file} lässt sich nicht lesen. Ist es eine Datei, und darfst du sie lesen?`,
-      );
-    }
-    return 1;
-  }
-  // Without this check a wrong byte silently becomes "�".
-  if (!isUtf8(bytes)) {
-    console.error(
-      `Die Datei ${file} ist nicht in UTF-8 gespeichert. Speichere sie in UTF-8 neu.`,
+  if (web) {
+    const port = Number(process.env.GEBURTSTAGE_PORT ?? DEFAULT_PORT);
+    // The server keeps the process running until Ctrl+C.
+    serve(
+      port,
+      () => webAnswer(file, isDefault, clock()),
+      (url) => {
+        console.log(
+          `Die Geburtstagskarte steht unter ${url} bereit. Strg+C beendet sie.`,
+        );
+        openBrowser(url);
+      },
     );
+    return 0;
+  }
+
+  const loaded = load(file, isDefault);
+  if (!loaded.ok) {
+    console.error(loaded.message);
     return 1;
   }
 
-  const result = upcomingBirthdays(bytes.toString("utf8"), today);
+  const result = upcomingBirthdays(loaded.content, today);
   if (result.ok) {
     console.log(result.text);
     return 0;
   }
-  console.error(
-    `Nichts aufgelistet. Bitte korrigiere diese Zeilen in ${file}:`,
-  );
-  for (const { line, content, reason } of result.errors) {
-    console.error(`Zeile ${line}: ${reason}: ${content}`);
-  }
+  console.error(brokenLines(file, result.errors));
   return 1;
 }
 

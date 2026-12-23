@@ -3,4 +3,5 @@
 
 The rules of this project beyond what a tool enforces.
 
-None recorded yet.
+- A test of something drawn on the page pins the drawing or asserts where it lies, not
+  only that it is in the markup.

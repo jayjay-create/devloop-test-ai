@@ -1,22 +1,32 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import {
+  chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { request } from "node:http";
+import { connect, createServer } from "node:net";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 // Spawned as the file itself, the way the linked command runs: shebang and mode.
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const folders: string[] = [];
 
+const servers: ChildProcess[] = [];
+
 after(() => {
+  for (const server of servers) server.kill("SIGKILL");
   for (const folder of folders)
     rmSync(folder, { recursive: true, force: true });
 });
@@ -37,8 +47,10 @@ function run(
 ) {
   const { status, stdout, stderr } = spawnSync(cli, args, {
     cwd,
-    env: { ...process.env, ...env },
+    env: { ...process.env, GEBURTSTAGE_KEIN_BROWSER: "1", ...env },
     encoding: "utf8",
+    // A call that wrongly starts the server must not hang the tests.
+    timeout: 10_000,
   });
   return { status, stdout, stderr };
 }
@@ -154,7 +166,7 @@ test("a file that is not UTF-8 gets a message and no list", () => {
   });
 });
 
-const usage = "Aufruf: geburtstage [Datei]\n";
+const usage = "Aufruf: geburtstage [--web] [Datei]\n";
 
 test("two arguments are a wrong call and get the usage", () => {
   const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
@@ -164,6 +176,20 @@ test("two arguments are a wrong call and get the usage", () => {
     }),
     { status: 2, stdout: "", stderr: usage },
   );
+});
+
+test("the usage comes for a wrong call with --web too", () => {
+  const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
+  for (const args of [
+    ["--web", "geburtstage.txt", "noch.txt"],
+    ["geburtstage.txt", "--web"],
+  ]) {
+    assert.deepEqual(
+      run(folder, args, { GEBURTSTAGE_HEUTE: "2026-12-23" }),
+      { status: 2, stdout: "", stderr: usage },
+      args.join(" "),
+    );
+  }
 });
 
 test("an invalid GEBURTSTAGE_HEUTE is a wrong call", () => {
@@ -179,4 +205,248 @@ test("an invalid GEBURTSTAGE_HEUTE is a wrong call", () => {
       today,
     );
   }
+});
+
+// Starts --web and waits for the printed address. The system picks the port,
+// and no browser opens unless a test says otherwise.
+async function serve(
+  cwd: string,
+  args: string[] = [],
+  env: Record<string, string | undefined> = {},
+) {
+  const child = spawn(cli, ["--web", ...args], {
+    cwd,
+    env: {
+      ...process.env,
+      GEBURTSTAGE_HEUTE: "2026-12-23",
+      GEBURTSTAGE_PORT: "0",
+      GEBURTSTAGE_KEIN_BROWSER: "1",
+      ...env,
+    },
+  });
+  servers.push(child);
+  let stdout = "";
+  let stderr = "";
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
+  const url = await new Promise<string>((resolve, reject) => {
+    const giveUp = () => reject(new Error(`no address: ${stdout}${stderr}`));
+    const timer = setTimeout(giveUp, 10_000);
+    child.on("exit", giveUp);
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+      const found = /http:\/\/[^ ]+\//.exec(stdout);
+      if (!found) return;
+      clearTimeout(timer);
+      resolve(found[0]);
+    });
+  });
+  return { child, url, port: Number(new URL(url).port) };
+}
+
+// node:http, because fetch does not let a test set the Host header.
+function get(port: number, path = "/", headers: Record<string, string> = {}) {
+  return new Promise<{ status?: number; type?: string; body: string }>(
+    (resolve, reject) => {
+      request({ host: "127.0.0.1", port, path, headers }, (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => {
+          body += chunk;
+        });
+        response.on("end", () =>
+          resolve({
+            status: response.statusCode,
+            type: response.headers["content-type"],
+            body,
+          }),
+        );
+      })
+        .on("error", reject)
+        .end();
+    },
+  );
+}
+
+function reaches(host: string, port: number) {
+  return new Promise<boolean>((resolve) => {
+    const socket = connect({ host, port, timeout: 1000 });
+    const end = (reached: boolean) => {
+      socket.destroy();
+      resolve(reached);
+    };
+    socket.on("connect", () => end(true));
+    socket.on("timeout", () => end(false));
+    socket.on("error", () => end(false));
+  });
+}
+
+test("--web prints the address and serves the card of geburtstage.txt", async () => {
+  const folder = folderWith({ "geburtstage.txt": "Anna; 02.06.1989\n" });
+  // A day far from the real one, so that only GEBURTSTAGE_HEUTE explains it.
+  const { url, port } = await serve(folder, [], {
+    GEBURTSTAGE_HEUTE: "2030-06-01",
+  });
+  assert.equal(url, `http://127.0.0.1:${port}/`);
+  const page = await get(port);
+  assert.equal(page.status, 200);
+  assert.equal(page.type, "text/html; charset=utf-8");
+  assert.match(page.body, /Morgen feiert[\s\S]*Anna wird 41/);
+});
+
+test("--web with a file serves that file", async () => {
+  const folder = folderWith({
+    "geburtstage.txt": "Falsch; 23.12.1990\n",
+    "freunde.txt": "Anna; 24.12.1989\n",
+  });
+  const { port } = await serve(folder, ["freunde.txt"]);
+  const { body } = await get(port);
+  assert.match(body, /Anna wird 37/);
+  assert.doesNotMatch(body, /Falsch/);
+});
+
+test("without GEBURTSTAGE_PORT the page is on port 4747", async (context) => {
+  const free = await new Promise<boolean>((resolve) => {
+    const probe = createServer()
+      .on("error", () => resolve(false))
+      .listen(4747, "127.0.0.1", () => probe.close(() => resolve(true)));
+  });
+  if (!free) return context.skip("port 4747 is in use");
+  const folder = folderWith({ "geburtstage.txt": "" });
+  const { child, url } = await serve(folder, [], {
+    GEBURTSTAGE_PORT: undefined,
+  });
+  assert.equal(url, "http://127.0.0.1:4747/");
+  child.kill();
+});
+
+test("the page is served on 127.0.0.1 only", async () => {
+  const folder = folderWith({ "geburtstage.txt": "" });
+  const { port } = await serve(folder);
+  const others = Object.values(networkInterfaces())
+    .flatMap((addresses) => addresses ?? [])
+    .filter((address) => address.family === "IPv4" && !address.internal)
+    .map((address) => address.address);
+  assert.equal(await reaches("127.0.0.1", port), true);
+  for (const host of ["::1", ...others]) {
+    assert.equal(await reaches(host, port), false, "another address answers");
+  }
+});
+
+test("only / answers, other paths are 404", async () => {
+  const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
+  const { port } = await serve(folder);
+  assert.equal((await get(port, "/")).status, 200);
+  for (const path of ["/x", "/geburtstage.txt", "/favicon.ico", "//"]) {
+    const answer = await get(port, path);
+    assert.equal(answer.status, 404, path);
+    assert.doesNotMatch(answer.body, /Anna/);
+  }
+});
+
+test("a foreign Host header is refused", async () => {
+  const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
+  const { port } = await serve(folder);
+  for (const host of [
+    "evil.example",
+    `evil.example:${port}`,
+    `127.0.0.1.evil.example:${port}`,
+  ]) {
+    const answer = await get(port, "/", { host });
+    assert.equal(answer.status, 403, host);
+    assert.doesNotMatch(answer.body, /Anna/);
+  }
+  const local = await get(port, "/", { host: `localhost:${port}` });
+  assert.equal(local.status, 200);
+});
+
+test("a reload shows the change of the file, which is never written", async () => {
+  const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
+  const file = join(folder, "geburtstage.txt");
+  const { port } = await serve(folder);
+  assert.match((await get(port)).body, /Anna/);
+  assert.equal(readFileSync(file, "utf8"), "Anna; 24.12.1989\n");
+  writeFileSync(file, "Berta; 24.12.1989\n");
+  const { body } = await get(port);
+  assert.match(body, /Berta/);
+  assert.doesNotMatch(body, /Anna/);
+  assert.equal(readFileSync(file, "utf8"), "Berta; 24.12.1989\n");
+});
+
+test("a reload shows the current day", async () => {
+  // A preloaded module stands in for the clock: it reads the time from a file.
+  const folder = folderWith({
+    "geburtstage.txt": "Anna; 24.12.1989\n",
+    clock: "2026-12-23T12:00:00",
+    "clock.mjs": `import { readFileSync } from "node:fs";
+globalThis.Date = class extends Date {
+  constructor(...args) {
+    super(...(args.length ? args : [readFileSync("clock", "utf8")]));
+  }
+};
+`,
+  });
+  const { port } = await serve(folder, [], {
+    GEBURTSTAGE_HEUTE: undefined,
+    NODE_OPTIONS: `--import=${join(folder, "clock.mjs")}`,
+  });
+  assert.match((await get(port)).body, /Morgen feiert/);
+  writeFileSync(join(folder, "clock"), "2026-12-24T12:00:00");
+  assert.match((await get(port)).body, /Heute feiert/);
+});
+
+// Stands in for the opener of the system and notes what it was called with.
+function fakeOpener() {
+  const bin = folderWith({});
+  const note = join(bin, "opened");
+  for (const name of ["open", "xdg-open"]) {
+    writeFileSync(join(bin, name), `#!/bin/sh\necho "$@" >> "${note}"\n`);
+    chmodSync(join(bin, name), 0o755);
+  }
+  return { note, path: `${bin}:${process.env.PATH}` };
+}
+
+test("--web opens the browser with the address", async () => {
+  const { note, path } = fakeOpener();
+  const { url } = await serve(folderWith({ "geburtstage.txt": "" }), [], {
+    PATH: path,
+    GEBURTSTAGE_KEIN_BROWSER: undefined,
+  });
+  for (let i = 0; i < 100 && !existsSync(note); i++) await sleep(50);
+  await sleep(100);
+  assert.equal(readFileSync(note, "utf8"), `${url}\n`);
+});
+
+test("GEBURTSTAGE_KEIN_BROWSER=1 keeps the browser closed", async () => {
+  const { note, path } = fakeOpener();
+  await serve(folderWith({ "geburtstage.txt": "" }), [], { PATH: path });
+  await sleep(500);
+  assert.equal(existsSync(note), false);
+});
+
+test("a browser that cannot be opened is not an error", async () => {
+  // Node alone on the PATH: there is no opener to call.
+  const bin = folderWith({});
+  symlinkSync(process.execPath, join(bin, "node"));
+  const { child, port } = await serve(
+    folderWith({ "geburtstage.txt": "" }),
+    [],
+    { PATH: bin, GEBURTSTAGE_KEIN_BROWSER: undefined },
+  );
+  await sleep(300);
+  assert.equal((await get(port)).status, 200);
+  assert.equal(child.exitCode, null);
+});
+
+test("Ctrl+C ends the server", async () => {
+  const { child, port } = await serve(folderWith({ "geburtstage.txt": "" }));
+  const ended = new Promise((resolve) => child.on("exit", resolve));
+  child.kill("SIGINT");
+  const waited = await Promise.race([
+    ended.then(() => true),
+    sleep(5000, false, { ref: false }),
+  ]);
+  assert.equal(waited, true);
+  assert.equal(await reaches("127.0.0.1", port), false);
 });
