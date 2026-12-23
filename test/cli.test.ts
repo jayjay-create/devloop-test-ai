@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -15,7 +21,7 @@ after(() => {
     rmSync(folder, { recursive: true, force: true });
 });
 
-function folderWith(files: Record<string, string>): string {
+function folderWith(files: Record<string, string | Buffer>): string {
   const folder = mkdtempSync(join(tmpdir(), "geburtstage-"));
   folders.push(folder);
   for (const [name, content] of Object.entries(files)) {
@@ -79,12 +85,98 @@ test("without GEBURTSTAGE_HEUTE the local day of the clock counts", () => {
   assert.match(stdout, / \(heute\) {2}Anna wird /);
 });
 
-test("a line it cannot read fails the run and lists nothing", () => {
+test("a broken file lists nothing and names every broken line", () => {
   const folder = folderWith({
-    "geburtstage.txt": "Anna; 24.12.1989\nBen 30.12.2000\n",
+    "geburtstage.txt": "Anna; 24.12.1989\nBen; 31.02.1990\nCem 30.12.2000\n",
   });
-  const { status, stdout } = run(folder, [], {
+  assert.deepEqual(run(folder, [], { GEBURTSTAGE_HEUTE: "2026-12-23" }), {
+    status: 1,
+    stdout: "",
+    stderr: [
+      "Nichts aufgelistet. Bitte korrigiere diese Zeilen in geburtstage.txt:",
+      "Zeile 2: diesen Tag gibt es nicht: Ben; 31.02.1990",
+      "Zeile 3: erwartet wird „Name; TT.MM.JJJJ“ mit genau einem „;“: Cem 30.12.2000",
+      "",
+    ].join("\n"),
+  });
+});
+
+test("a broken argument file is named as typed", () => {
+  const folder = folderWith({ "freunde.txt": "Cem 30.12.2000\n" });
+  const { stderr } = run(folder, ["freunde.txt"], {
     GEBURTSTAGE_HEUTE: "2026-12-23",
   });
-  assert.deepEqual({ status, stdout }, { status: 1, stdout: "" });
+  assert.match(stderr, /diese Zeilen in freunde\.txt:/);
+});
+
+test("a missing default file says to create it or name one", () => {
+  const folder = realpathSync(folderWith({}));
+  assert.deepEqual(run(folder, [], { GEBURTSTAGE_HEUTE: "2026-12-23" }), {
+    status: 1,
+    stdout: "",
+    stderr: `Die Datei ${join(folder, "geburtstage.txt")} fehlt. Lege sie an, eine Person je Zeile („Name; TT.MM.JJJJ“), oder nenne eine andere: geburtstage <Datei>\n`,
+  });
+});
+
+test("a missing argument path is named and says to check it", () => {
+  const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
+  assert.deepEqual(
+    run(folder, ["weg/freunde.txt"], { GEBURTSTAGE_HEUTE: "2026-12-23" }),
+    {
+      status: 1,
+      stdout: "",
+      stderr:
+        "Die Datei weg/freunde.txt gibt es nicht. Prüfe den Pfad; er gilt ab dem aktuellen Verzeichnis.\n",
+    },
+  );
+});
+
+test("a file that cannot be read gets a message", () => {
+  const folder = folderWith({});
+  mkdirSync(join(folder, "geburtstage.txt"));
+  assert.deepEqual(run(folder, [], { GEBURTSTAGE_HEUTE: "2026-12-23" }), {
+    status: 1,
+    stdout: "",
+    stderr:
+      "Die Datei geburtstage.txt lässt sich nicht lesen. Ist es eine Datei, und darfst du sie lesen?\n",
+  });
+});
+
+test("a file that is not UTF-8 gets a message and no list", () => {
+  // "Jörg" as Latin-1 saves it: ö is the single byte F6.
+  const latin1 = Buffer.from("Jörg; 24.12.1989\n", "latin1");
+  const folder = folderWith({ "geburtstage.txt": latin1 });
+  assert.deepEqual(run(folder, [], { GEBURTSTAGE_HEUTE: "2026-12-23" }), {
+    status: 1,
+    stdout: "",
+    stderr:
+      "Die Datei geburtstage.txt ist nicht in UTF-8 gespeichert. Speichere sie in UTF-8 neu.\n",
+  });
+});
+
+const usage = "Aufruf: geburtstage [Datei]\n";
+
+test("two arguments are a wrong call and get the usage", () => {
+  const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
+  assert.deepEqual(
+    run(folder, ["geburtstage.txt", "noch.txt"], {
+      GEBURTSTAGE_HEUTE: "2026-12-23",
+    }),
+    { status: 2, stdout: "", stderr: usage },
+  );
+});
+
+test("an invalid GEBURTSTAGE_HEUTE is a wrong call", () => {
+  const folder = folderWith({ "geburtstage.txt": "Anna; 24.12.1989\n" });
+  for (const today of ["2026-02-30", "morgen", ""]) {
+    assert.deepEqual(
+      run(folder, [], { GEBURTSTAGE_HEUTE: today }),
+      {
+        status: 2,
+        stdout: "",
+        stderr: `GEBURTSTAGE_HEUTE ist kein Tag in der Form JJJJ-MM-TT: „${today}“\n`,
+      },
+      today,
+    );
+  }
 });

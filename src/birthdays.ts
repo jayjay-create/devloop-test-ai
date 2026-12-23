@@ -33,12 +33,27 @@ function parseToday(today: IsoDay) {
   return { year, month, day };
 }
 
-function parseRecord(line: string) {
-  const match = /^([^;]*[^;\s])\s*;\s*(\d\d)\.(\d\d)\.(\d{4})?$/.exec(line);
-  if (!match) return undefined;
-  const [, name, day, month, year] = match;
+// Returns the record, or the reason why the line is not one.
+function parseRecord(line: string, todayNumber: number) {
+  const parts = line.split(";").map((part) => part.trim());
+  if (parts.length !== 2) {
+    return "erwartet wird „Name; TT.MM.JJJJ“ mit genau einem „;“";
+  }
+  const [name, date] = parts;
+  if (name === "") return "der Name fehlt";
+  const match = /^(\d\d)\.(\d\d)\.(\d{4})?$/.exec(date);
+  if (!match) return "das Datum ist nicht TT.MM.JJJJ oder TT.MM.";
+  const [, day, month, year] = match;
   const checkYear = Number(year ?? ANY_LEAP_YEAR);
-  if (!isRealDay(checkYear, Number(month), Number(day))) return undefined;
+  if (!isRealDay(checkYear, Number(month), Number(day))) {
+    return "diesen Tag gibt es nicht";
+  }
+  if (
+    year &&
+    dayNumber(Number(year), Number(month), Number(day)) > todayNumber
+  ) {
+    return "das Geburtsdatum liegt in der Zukunft";
+  }
   return { name, day, month, year: year ? Number(year) : undefined };
 }
 
@@ -54,12 +69,13 @@ export function upcomingBirthdays(fileContent: string, today: IsoDay): Result {
   const entries: { days: number; text: string }[] = [];
   const errors: LineError[] = [];
   for (const [index, line] of fileContent.split(/\r\n?|\n/).entries()) {
-    // trim() also takes the BOM.
-    const content = line.trim();
+    // trim() also takes the BOM. Names and broken lines are printed, so no
+    // control character may steer the terminal.
+    const content = line.trim().replace(/(?!\t)\p{Cc}/gu, "?");
     if (content === "" || content.startsWith("#")) continue;
-    const record = parseRecord(content);
-    if (!record) {
-      errors.push({ line: index + 1, content, reason: "nicht lesbar" });
+    const record = parseRecord(content, todayNumber);
+    if (typeof record === "string") {
+      errors.push({ line: index + 1, content, reason: record });
       continue;
     }
     const birthMonth = Number(record.month);
