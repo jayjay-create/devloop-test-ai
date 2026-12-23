@@ -3,3 +3,5 @@
 .DS_Store
 node_modules/
 geburtstage.txt
+test-results/
+playwright-report/

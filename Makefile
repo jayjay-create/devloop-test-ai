@@ -55,6 +55,7 @@ test-file:
 
 test-e2e:
 	node --test test/cli.test.ts
+	./node_modules/.bin/playwright test
 
 test-one:
 	@test -n "$(NAME)" || { echo "test-one: NAME=<test name> is missing"; exit 1; }
