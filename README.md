@@ -24,6 +24,13 @@ Stop it with Ctrl+C.
 The nearest day stands large on the left, with a cake that has one candle per
 year, or balloons where no age is known. The others follow on the right.
 
+In a window up to 720 px wide the two halves stand one below the other. The page
+is light or dark as the system is, and with reduced motion switched on no
+confetti is shown.
+
+The page is tested in Chromium. Install it once with
+`npx playwright install chromium`, then run `npx playwright test`.
+
 The page is reachable from this machine only and loads nothing from elsewhere.
 Every reload reads the file and the date anew.
 

@@ -449,9 +449,9 @@ test("no balloon has the colour of the card today", () => {
 // no single assertion lists. Update a value only after looking at the page.
 test("the page is drawn as it was looked at", () => {
   for (const [file, pin] of [
-    ["Mira; 23.12.1989\nBen; 24.12.\n", "c9674d5fa5f3a015"],
-    ["Jonas; 26.12.\nOma; 09.01.1947\n", "d7754c890aed7740"],
-    ["", "cc529670e9cae0aa"],
+    ["Mira; 23.12.1989\nBen; 24.12.\n", "59be5e98839865ec"],
+    ["Jonas; 26.12.\nOma; 09.01.1947\n", "4bdebefde577cda8"],
+    ["", "8167533441bcd1d7"],
   ]) {
     const { page } = card(file);
     const found = createHash("sha256").update(page).digest("hex").slice(0, 16);

@@ -37,6 +37,17 @@ li span{font-size:18px}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .confetti i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3.5s linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media(max-width:720px){
+.card{grid-template-columns:1fr;transform:none}
+.front,.inside{padding:32px 20px}
+.front{background:linear-gradient(transparent 92%,#0002)}
+.inside{background:linear-gradient(#0001,transparent 40px)}
+}
+@media(prefers-color-scheme:dark){
+body{--table:#252c22;--paper:#2f2924;--ink:#f3e6d0;--red:#ff7a62;--green:#5fd09a}
+.front.now{background:#4a3d27;--red:#f0a586}
+}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
 `;
 
 // Names come from the file and must never become markup.
