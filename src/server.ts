@@ -5,7 +5,7 @@ export type Answer = { status: number; type: string; body: string };
 
 const HOST = "127.0.0.1";
 
-function plain(status: number, body: string): Answer {
+export function plain(status: number, body: string): Answer {
   return { status, type: "text/plain; charset=utf-8", body };
 }
 

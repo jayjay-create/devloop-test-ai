@@ -3,6 +3,7 @@ import {
   type IsoDay,
   NOBODY,
   type Upcoming,
+  WINDOW_DAYS,
 } from "./birthdays.ts";
 
 const WEEKDAYS = [
@@ -90,8 +91,8 @@ const BALLOONS = `<svg viewBox="0 0 300 240" width="300" role="img" aria-label="
 // The large half: everybody who celebrates on the nearest day.
 function front(nearest: Upcoming[]): string {
   const { days } = nearest[0];
-  const when =
-    days === 0 ? "Heute" : days === 1 ? "Morgen" : `In ${days} Tagen`;
+  const label = distanceLabel(days);
+  const when = label[0].toUpperCase() + label.slice(1);
   const verb = nearest.length === 1 ? "feiert" : "feiern";
   const people = nearest.map(({ name, date, age }) => {
     const shown = escapeHtml(name);
@@ -117,7 +118,7 @@ function inside(later: Upcoming[]): string {
   const content =
     items.length > 0
       ? `<ul>${items.join("")}</ul>`
-      : "<p>Sonst hat in den nächsten 30 Tagen niemand Geburtstag.</p>";
+      : `<p>Sonst hat in den nächsten ${WINDOW_DAYS} Tagen niemand Geburtstag.</p>`;
   return `<section class="inside">
 <h2>Und danach</h2>
 ${content}

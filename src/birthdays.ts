@@ -11,7 +11,7 @@ export type Upcoming = {
 export type ReadResult =
   { ok: true; entries: Upcoming[] } | { ok: false; errors: LineError[] };
 
-const WINDOW_DAYS = 30;
+export const WINDOW_DAYS = 30;
 // Stands in for a year left out: a leap year, so every day of a year is real.
 const ANY_LEAP_YEAR = 2000;
 export const NOBODY = `In den nächsten ${WINDOW_DAYS} Tagen hat niemand Geburtstag.`;
@@ -33,7 +33,7 @@ function dayOfMonthIn(year: number, month: number, day: number): number {
   return isRealDay(year, month, day) ? day : 28;
 }
 
-function isoDay(year: number, month: number, day: number): IsoDay {
+export function isoDay(year: number, month: number, day: number): IsoDay {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${String(year).padStart(4, "0")}-${two(month)}-${two(day)}`;
 }
@@ -116,7 +116,6 @@ export function readUpcoming(fileContent: string, today: IsoDay): ReadResult {
     entries.push(entry);
   }
   if (errors.length > 0) return { ok: false, errors };
-  // The sort is stable: the same day stays in file order.
   // The sort is stable: the same day stays in file order.
   entries.sort((a, b) => a.days - b.days);
   return { ok: true, entries };

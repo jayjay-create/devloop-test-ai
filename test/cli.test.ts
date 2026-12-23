@@ -231,9 +231,9 @@ async function serve(
     stderr += chunk;
   });
   const url = await new Promise<string>((resolve, reject) => {
-    const give = () => reject(new Error(`no address: ${stdout}${stderr}`));
-    const timer = setTimeout(give, 10_000);
-    child.on("exit", give);
+    const giveUp = () => reject(new Error(`no address: ${stdout}${stderr}`));
+    const timer = setTimeout(giveUp, 10_000);
+    child.on("exit", giveUp);
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
       const found = /http:\/\/[^ ]+\//.exec(stdout);

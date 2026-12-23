@@ -2,21 +2,20 @@
 import { spawn } from "node:child_process";
 import {
   type IsoDay,
+  isoDay,
   type LineError,
   readUpcoming,
   upcomingBirthdays,
 } from "./birthdays.ts";
 import { load } from "./load.ts";
 import { renderPage } from "./page.ts";
-import { type Answer, serve } from "./server.ts";
+import { type Answer, plain, serve } from "./server.ts";
 
 const DEFAULT_PORT = 4747;
 
 // The local day of the clock, not the UTC day of toISOString().
 function localDay(now: Date): IsoDay {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+  return isoDay(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
 function brokenLines(file: string, errors: LineError[]): string {
@@ -30,12 +29,11 @@ function brokenLines(file: string, errors: LineError[]): string {
 
 // What a request for the page gets; a problem with the file is plain text.
 function webAnswer(file: string, isDefault: boolean, today: IsoDay): Answer {
-  const type = "text/plain; charset=utf-8";
   const loaded = load(file, isDefault);
-  if (!loaded.ok) return { status: 500, type, body: `${loaded.message}\n` };
+  if (!loaded.ok) return plain(500, `${loaded.message}\n`);
   const read = readUpcoming(loaded.content, today);
   if (!read.ok) {
-    return { status: 500, type, body: `${brokenLines(file, read.errors)}\n` };
+    return plain(500, `${brokenLines(file, read.errors)}\n`);
   }
   return {
     status: 200,
