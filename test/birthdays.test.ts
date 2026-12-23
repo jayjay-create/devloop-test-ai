@@ -458,3 +458,28 @@ test("the page is drawn as it was looked at", () => {
     assert.equal(found, pin, "look at the page, then update the value");
   }
 });
+
+test("a problem is told as text, its lines and file name too", () => {
+  const page = renderPage({
+    message: "Bitte korrigiere <i>.txt:",
+    lines: [`Zeile 1: der Name fehlt: <img src=x onerror=a()> & "Co"`],
+  });
+  assert.doesNotMatch(page, /<img|<i>/);
+  assert.equal(
+    words(page),
+    "Hoppla! Bitte korrigiere &lt;i&gt;.txt: Zeile 1: der Name fehlt: &lt;img src=x onerror=a()&gt; &amp; &quot;Co&quot;",
+  );
+});
+
+test("the card with a problem is drawn as it was looked at", () => {
+  const page = renderPage({
+    message: "Bitte korrigiere diese Zeilen:",
+    lines: ["Zeile 1: der Name fehlt: ; 01.01."],
+  });
+  const found = createHash("sha256").update(page).digest("hex").slice(0, 16);
+  assert.equal(
+    found,
+    "01efd73b4a4ffffe",
+    "look at the page, then update the value",
+  );
+});

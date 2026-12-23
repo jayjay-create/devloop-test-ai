@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { request } from "node:http";
-import { connect, createServer } from "node:net";
+import { type AddressInfo, connect, createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -449,4 +449,87 @@ test("Ctrl+C ends the server", async () => {
   ]);
   assert.equal(waited, true);
   assert.equal(await reaches("127.0.0.1", port), false);
+});
+
+test("--web shows a missing file on the page, and a reload the card", async () => {
+  const folder = folderWith({});
+  const { child, port } = await serve(folder, ["freunde.txt"]);
+  const missing = await get(port);
+  assert.equal(missing.type, "text/html; charset=utf-8");
+  assert.match(missing.body, /<main class="card problem">/);
+  assert.match(missing.body, /Die Datei freunde\.txt gibt es nicht\./);
+  // Time for a server that ends after its answer to be gone.
+  await sleep(200);
+  assert.equal(child.exitCode, null);
+  writeFileSync(join(folder, "freunde.txt"), "Anna; 24.12.1989\n");
+  const fixed = await get(port);
+  assert.equal(fixed.status, 200);
+  assert.match(fixed.body, /Anna wird 37/);
+  assert.doesNotMatch(fixed.body, /gibt es nicht/);
+});
+
+test("--web shows the message of an unreadable or non-UTF-8 file", async () => {
+  const unreadable = folderWith({});
+  mkdirSync(join(unreadable, "geburtstage.txt"));
+  // "Jörg" as Latin-1 saves it: ö is the single byte F6.
+  const latin1 = folderWith({
+    "geburtstage.txt": Buffer.from("Jörg; 24.12.1989\n", "latin1"),
+  });
+  for (const [folder, message] of [
+    [unreadable, "Die Datei geburtstage.txt lässt sich nicht lesen."],
+    [latin1, "Die Datei geburtstage.txt ist nicht in UTF-8 gespeichert."],
+  ]) {
+    const { port } = await serve(folder);
+    const { type, body } = await get(port);
+    assert.equal(type, "text/html; charset=utf-8", message);
+    assert.ok(body.includes(message), message);
+    assert.doesNotMatch(body, /wird 37/, message);
+    // The server is still there for the reload after the fix.
+    await sleep(200);
+    assert.equal((await get(port)).body, body, message);
+  }
+});
+
+test("--web lists broken lines and shows no birthdays", async () => {
+  const folder = folderWith({
+    "geburtstage.txt": "Anna; 24.12.1989\nBen; 31.02.1990\nCem 30.12.2000\n",
+  });
+  const { port } = await serve(folder);
+  const { type, body } = await get(port);
+  assert.equal(type, "text/html; charset=utf-8");
+  assert.match(body, /diese Zeilen in geburtstage\.txt:/);
+  assert.match(
+    body,
+    /<li>Zeile 2: diesen Tag gibt es nicht: Ben; 31\.02\.1990<\/li>/,
+  );
+  assert.match(
+    body,
+    /<li>Zeile 3: erwartet wird „Name; TT\.MM\.JJJJ“ mit genau einem „;“: Cem 30\.12\.2000<\/li>/,
+  );
+  assert.doesNotMatch(body, /Anna|wird 37/);
+  await sleep(200);
+  writeFileSync(join(folder, "geburtstage.txt"), "Anna; 24.12.1989\n");
+  assert.match((await get(port)).body, /Anna wird 37/);
+});
+
+test("a busy address gets a message and exit code 1", async () => {
+  const holder = createServer();
+  await new Promise<void>((resolve) => holder.listen(0, "127.0.0.1", resolve));
+  const { port } = holder.address() as AddressInfo;
+  const { note, path } = fakeOpener();
+  const result = run(folderWith({ "geburtstage.txt": "" }), ["--web"], {
+    GEBURTSTAGE_HEUTE: "2026-12-23",
+    GEBURTSTAGE_PORT: String(port),
+    GEBURTSTAGE_KEIN_BROWSER: undefined,
+    PATH: path,
+  });
+  holder.close();
+  assert.deepEqual(result, {
+    status: 1,
+    stdout: "",
+    stderr: `Die Adresse http://127.0.0.1:${port}/ ist belegt. Läuft die Karte schon? Dann öffne die Adresse, oder beende das laufende Programm mit Strg+C und starte neu.\n`,
+  });
+  // Nothing was opened: whatever answers there is not this card.
+  await sleep(300);
+  assert.equal(existsSync(note), false);
 });

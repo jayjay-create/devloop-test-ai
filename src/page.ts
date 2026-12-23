@@ -50,7 +50,15 @@ body{--table:#252c22;--paper:#2f2924;--ink:#f3e6d0;--red:#ff7a62;--green:#5fd09a
 @media(prefers-reduced-motion:reduce){.confetti{display:none}}
 `;
 
-// Names come from the file and must never become markup.
+// Kept apart, so that the card with the birthdays stays byte for byte.
+const PROBLEM_STYLE = `
+.card.problem{display:block;width:min(720px,100%);padding:48px 36px;text-align:center;font-size:22px;line-height:1.5;overflow-wrap:anywhere}
+.card.problem h1{font-size:64px;margin-bottom:16px}
+.card.problem ul{margin-top:16px;text-align:left}
+@media(max-width:720px){.card.problem{padding:32px 20px}}
+`;
+
+// Names, lines and file names come from outside and must never become markup.
 function escapeHtml(text: string): string {
   const entities: Record<string, string> = {
     "&": "&amp;",
@@ -184,18 +192,35 @@ ${inside(entries.slice(nearest.length))}
 </main>${today}`;
 }
 
+// Why there are no birthdays to show.
+function problem({ message, lines = [] }: Problem): string {
+  const items = lines.map((line) => `<li>${escapeHtml(line)}</li>`);
+  const list = items.length > 0 ? `\n<ul>${items.join("")}</ul>` : "";
+  return `<main class="card problem">
+<h1>Hoppla!</h1>
+<p>${escapeHtml(message)}</p>${list}
+</main>`;
+}
+
+// lines: the broken lines, each with its number and reason.
+export type Problem = { message: string; lines?: string[] };
+
 // The whole page: inline CSS and SVG, no script, nothing from elsewhere.
-export function renderPage(view: { entries: Upcoming[] }): string {
+export function renderPage(view: { entries: Upcoming[] } | Problem): string {
+  const [style, body] =
+    "entries" in view
+      ? [STYLE, card(view.entries)]
+      : [STYLE + PROBLEM_STYLE, problem(view)];
   return `<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geburtstage</title>
-<style>${STYLE}</style>
+<style>${style}</style>
 </head>
 <body>
-${card(view.entries)}
+${body}
 </body>
 </html>
 `;

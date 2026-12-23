@@ -5,16 +5,18 @@ export type Answer = { status: number; type: string; body: string };
 
 const HOST = "127.0.0.1";
 
-export function plain(status: number, body: string): Answer {
+function plain(status: number, body: string): Answer {
   return { status, type: "text/plain; charset=utf-8", body };
 }
 
 // Serves one page at "/", to this machine only. page() is asked on every
-// request, so a reload shows the file and the day as they are then.
+// request, so a reload shows the file and the day as they are then. busy() is
+// called in place of ready() where another program holds the port.
 export function serve(
   port: number,
   page: () => Answer,
   ready: (url: string) => void,
+  busy: (url: string) => void,
 ): void {
   const server = createServer((request, response) => {
     const own = (server.address() as AddressInfo).port;
@@ -31,6 +33,10 @@ export function serve(
       "Cache-Control": "no-store",
     });
     response.end(answer.body);
+  });
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EADDRINUSE") throw error;
+    busy(`http://${HOST}:${port}/`);
   });
   server.listen(port, HOST, () => {
     ready(`http://${HOST}:${(server.address() as AddressInfo).port}/`);
