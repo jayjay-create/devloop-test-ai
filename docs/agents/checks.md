@@ -8,12 +8,12 @@ all: check
 
 | Class | Per-file | Whole | Files | Duration | Blocking | Status |
 |---|---|---|---|---|---|---|
-| format | fmt-file | fmt | src/**,test/**,*.json | 1s | yes | filled |
-| lint | lint-file | lint | src/**,test/**,*.json | 1s | yes | filled |
-| types | - | types | src/**,test/**,tsconfig.json,package.json | 1s | yes | filled |
+| format | fmt-file | fmt | src/**,test/**,e2e/**,playwright.config.ts,*.json | 1s | yes | filled |
+| lint | lint-file | lint | src/**,test/**,e2e/**,playwright.config.ts,*.json | 1s | yes | filled |
+| types | - | types | src/**,test/**,e2e/**,playwright.config.ts,tsconfig.json,package.json | 1s | yes | filled |
 | unit | test-file | test-unit | src/**,test/** | 1s | yes | filled |
 | integration | - | - | - | - | - | skipped (state): no interacting parts and no external service |
-| end-to-end | - | test-e2e | src/**,test/** | 1s | yes | filled |
+| end-to-end | - | test-e2e | src/**,test/**,e2e/**,playwright.config.ts | 7s | yes | filled |
 | secrets | - | scan-secrets | - | 1s | yes | filled |
 | dependencies | - | scan-deps | package.json,package-lock.json | 2s | no | filled |
 | code-security | - | - | - | - | - | skipped (state): too little code of the project's own |
