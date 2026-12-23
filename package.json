@@ -1,0 +1,21 @@
+{
+  "name": "geburtstage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lists the birthdays of the next 30 days from a text file",
+  "type": "module",
+  "bin": {
+    "geburtstage": "src/cli.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}
