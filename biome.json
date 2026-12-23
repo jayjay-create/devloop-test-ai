@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**", "test/**", "*.json"]
+    "includes": [
+      "src/**",
+      "test/**",
+      "e2e/**",
+      "playwright.config.ts",
+      "*.json"
+    ]
   },
   "formatter": {
     "indentStyle": "space"
