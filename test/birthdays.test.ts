@@ -316,6 +316,11 @@ test("a known age gives one candle per year, also at a very high age", () => {
     assert.equal(count(left, 'class="candle"'), age, `${age}`);
     assert.match(left, new RegExp(`aria-label="Torte mit ${age} Kerzen?"`));
     assert.doesNotMatch(left, /Luftballons/);
+    // Every flame lies within the width of the picture, not only in the markup.
+    const width = Number(/viewBox="0 -?\d+ (\d+) /.exec(left)?.[1]);
+    for (const [, x] of left.matchAll(/class="flame" cx="(-?\d+)"/g)) {
+      assert.ok(Number(x) >= 4 && Number(x) <= width - 4, `${age}: ${x}`);
+    }
   }
 });
 
@@ -346,10 +351,11 @@ test("a birthday today shows Heute!, the own colour and confetti", () => {
   const { page, markup, left } = card("Mira; 23.12.1989\nBen; 24.12.\n");
   assert.ok(words(left).startsWith("Heute feiert Mira Heute! Mira wird 37."));
   assert.match(markup, /<section class="front now">/);
-  assert.match(page, /\.front\.now\s*\{[^}]*background:/);
+  assert.match(page, /\.front\.now\s*\{[^}]*background:var\(--gold\)/);
   assert.ok(count(markup, "<i style=") > 20);
   assert.match(markup, /<div class="confetti"/);
   assert.match(page, /animation:\s*fall/);
+  assert.match(page, /@keyframes fall\s*\{/);
 });
 
 test("no other day shows Heute!, the own colour or confetti", () => {
@@ -386,11 +392,13 @@ test("a name containing HTML appears as text on both halves", () => {
 });
 
 test("the page references nothing outside itself and has no script", () => {
-  const { page } = card("Mira; 23.12.1989\nBen; 24.12.\n");
-  assert.doesNotMatch(
-    page,
-    /<script|<link|<img|<iframe|\ssrc=|\shref=|url\(|@import|https?:|\/\//,
-  );
+  // Cake and confetti, balloons, and the empty card.
+  for (const file of ["Mira; 23.12.1989\nBen; 24.12.\n", "Ben; 24.12.\n", ""]) {
+    assert.doesNotMatch(
+      card(file).page,
+      /<script|<link|<img|<image|<iframe|\ssrc=|\shref=|url\(|@import|https?:|\/\//,
+    );
+  }
 });
 
 test("the icing ends where the cake does", () => {

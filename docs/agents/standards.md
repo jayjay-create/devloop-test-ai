@@ -3,4 +3,5 @@
 
 The rules of this project beyond what a tool enforces.
 
-None recorded yet.
+- A test of something drawn on the page asserts that it lies inside the visible area, not
+  only that it is in the markup.
