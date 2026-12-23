@@ -13,6 +13,9 @@ A command-line tool: no processes, no ports, no services, no run costs money.
   `geburtstage.txt` of the current directory.
 - `GEBURTSTAGE_HEUTE=YYYY-MM-DD` replaces the clock, for tests and demonstrations.
 - Tests: `npm test`. A single one: `node --test --test-name-pattern="<name>"`.
+- All blocking checks: `make check`. The secrets check needs `gitleaks` on the
+  machine (on a Mac: `brew install gitleaks`). Formatting is applied with
+  `make fmt-write`.
 
 ## Language
 

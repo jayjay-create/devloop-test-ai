@@ -8,15 +8,15 @@ all: check
 
 | Class | Per-file | Whole | Files | Duration | Blocking | Status |
 |---|---|---|---|---|---|---|
-| format | - | - | - | - | - | empty |
-| lint | - | - | - | - | - | empty |
-| types | - | - | - | - | - | empty |
-| unit | - | - | - | - | - | empty |
-| integration | - | - | - | - | - | empty |
-| end-to-end | - | - | - | - | - | empty |
-| secrets | - | - | - | - | - | empty |
-| dependencies | - | - | - | - | - | empty |
-| code-security | - | - | - | - | - | empty |
+| format | fmt-file | fmt | src/**,test/**,*.json | 1s | yes | filled |
+| lint | lint-file | lint | src/**,test/**,*.json | 1s | yes | filled |
+| types | - | types | src/**,test/**,tsconfig.json,package.json | 1s | yes | filled |
+| unit | test-file | test-unit | src/**,test/** | 1s | yes | filled |
+| integration | - | - | - | - | - | skipped (state): no interacting parts and no external service |
+| end-to-end | - | test-e2e | src/**,test/** | 1s | yes | filled |
+| secrets | - | scan-secrets | - | 1s | yes | filled |
+| dependencies | - | scan-deps | package.json,package-lock.json | 2s | no | filled |
+| code-security | - | - | - | - | - | skipped (state): too little code of the project's own |
 
 ## Running a single test
 
@@ -24,7 +24,9 @@ make test-one NAME=<test name>
 
 ## What these checks do not cover
 
-- No check class is decided yet.
+- Integration is off: no parts talk to each other and nothing external is used.
+- Code security is off: there is too little code of the project's own to analyse.
+- The dependency audit asks the npm registry and therefore does not block.
 
 ## Services that must be running
 
